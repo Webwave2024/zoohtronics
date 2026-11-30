@@ -7,7 +7,24 @@ import { calculateCouponDiscount } from "./coupon.service.js";
 const orderInclude = {
   items: true,
   addresses: true,
-  payments: { orderBy: { createdAt: "desc" } },
+  payments: {
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      method: true,
+      provider: true,
+      providerOrderId: true,
+      providerPaymentId: true,
+      amount: true,
+      currency: true,
+      failureReason: true,
+      paidAt: true,
+      orderId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
   shipments: { orderBy: { createdAt: "desc" } },
 };
 
@@ -119,7 +136,7 @@ async function checkout(user, data) {
                 : data.paymentMethod,
               provider: isFullyDiscounted
                 ? "discount"
-                : data.paymentMethod === "CASH_ON_DELIVERY" ? "manual" : "razorpay",
+                : data.paymentMethod === "CASH_ON_DELIVERY" ? "manual" : "phonepe",
               amount: totalAmount,
               currency,
               status: isFullyDiscounted ? "SUCCEEDED" : "PENDING",
@@ -399,8 +416,8 @@ async function updatePaymentStatus(id, status, failureReason) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({ where: { id } });
     if (!payment) throw new AppError(404, "Payment not found.");
-    if (payment.provider === "razorpay") {
-      throw new AppError(409, "Razorpay payments must be reconciled through verified provider callbacks.");
+    if (["razorpay", "phonepe"].includes(payment.provider)) {
+      throw new AppError(409, "Gateway payments must be reconciled through verified provider callbacks.");
     }
     const order = await tx.order.findUnique({ where: { id: payment.orderId } });
     if (!order) throw new AppError(404, "Order not found.");

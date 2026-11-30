@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, PackageCheck, ShieldCheck } 
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { formatPrice, gradeLabels } from "../../../shared/format";
+import { apiRequest } from "../../../shared/api/client";
 import { cancelOrder, fetchOrder } from "../state/checkoutSlice";
 import { startOnlinePayment } from "../service/payment";
 
@@ -25,10 +26,39 @@ export default function OrderPage() {
     dispatch(fetchOrder(id));
   }, [dispatch, id, location.search]);
 
+  useEffect(() => {
+    if (searchParams.get("payment") !== "return") return undefined;
+    let cancelled = false;
+    let timer;
+    async function reconcile() {
+      for (let attempt = 0; attempt < 5 && !cancelled; attempt += 1) {
+        try {
+          const result = await apiRequest(`/orders/${encodeURIComponent(id)}/payments/status`, {
+            method: "POST",
+            body: {},
+          });
+          await dispatch(fetchOrder(id));
+          if (["SUCCEEDED", "FAILED", "CANCELLED"].includes(result.payment?.status)) return;
+        } catch (error) {
+          if (!cancelled) setPaymentError(`${error.message} Refresh this order in a moment to check the latest status.`);
+          return;
+        }
+        if (attempt < 4) {
+          await new Promise((resolve) => { timer = window.setTimeout(resolve, 1800); });
+        }
+      }
+    }
+    void reconcile();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [dispatch, id, searchParams]);
+
   const isForThisOrder = order?.id === id;
   const pending = isForThisOrder && ["PENDING", "PAYMENT_PROCESSING"].includes(order.status) && ["PENDING", "FAILED", "CANCELLED", "PROCESSING"].includes(order.paymentStatus);
   const canCancel = pending && order.paymentStatus !== "PROCESSING";
-  const canPayOnline = pending && order.payments?.some((payment) => payment.provider === "razorpay");
+  const canPayOnline = pending && order.payments?.some((payment) => ["razorpay", "phonepe"].includes(payment.provider));
   const shippingAddress = order?.addresses?.find((address) => address.type === "SHIPPING");
 
   async function retryPayment() {
@@ -55,7 +85,7 @@ export default function OrderPage() {
     return <main className="commerce-page"><div className="state-card state-card--error"><CircleAlert size={28} /><h3>We couldn’t load this order.</h3><p>{orderError || "Order information is not available."}</p><Link className="button button--outline" to="/account">Back to your account</Link></div></main>;
   }
 
-  const successMessage = searchParams.get("payment") === "success" || order.paymentStatus === "SUCCEEDED";
+  const successMessage = order.paymentStatus === "SUCCEEDED";
   return (
     <main className="commerce-page order-page">
       <div className="commerce-page__heading">

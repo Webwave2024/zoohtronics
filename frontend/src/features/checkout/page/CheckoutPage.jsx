@@ -165,11 +165,11 @@ export default function CheckoutPage() {
           </section>
 
           <section className="checkout-card">
-            <div className="checkout-card__heading"><span className="step-number">2</span><div><h2>Payment method</h2><p>Online payments are securely processed by Razorpay.</p></div></div>
+            <div className="checkout-card__heading"><span className="step-number">2</span><div><h2>Payment method</h2><p>Online payments are securely processed by PhonePe.</p></div></div>
             <div className="payment-options">
               <label className="is-selected">
                 <input type="radio" name="paymentMethod" value="CARD" checked readOnly />
-                <CreditCard size={19} /><span><strong>Pay online</strong><small>Card, UPI, net banking & wallets</small></span><i />
+                <CreditCard size={19} /><span><strong>Pay online with PhonePe</strong><small>UPI, cards, net banking & available payment options</small></span><i />
               </label>
             </div>
             <p className="payment-security"><ShieldCheck size={15} /> Your payment details are handled securely by the payment provider.</p>

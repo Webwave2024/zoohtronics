@@ -9,5 +9,10 @@ router.post(
   express.raw({ type: "application/json", limit: "1mb" }),
   asyncHandler(orderController.handleRazorpayWebhook),
 );
+router.post(
+  "/webhooks/phonepe",
+  express.raw({ type: "application/json", limit: "256kb" }),
+  asyncHandler(orderController.handlePhonePeWebhook),
+);
 
 export default router;

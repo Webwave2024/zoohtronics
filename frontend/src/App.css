@@ -25,6 +25,16 @@
   background: rgb(255 255 255 / 65%);
 }
 
+.announcement__phone {
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.announcement__phone:hover {
+  text-decoration: underline;
+}
+
 .site-header {
   position: sticky;
   z-index: 10;
@@ -2760,6 +2770,21 @@
   transition: color 150ms ease;
 }
 
+.site-footer__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #d0d0d2;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.site-footer__address svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
 .site-footer__bottom {
   display: flex;
   align-items: center;
@@ -3503,8 +3528,16 @@
   }
 
   .announcement__divider,
-  .announcement > span:last-child {
+  .announcement > span:nth-of-type(3) {
     display: none;
+  }
+
+  .announcement {
+    justify-content: space-between;
+  }
+
+  .announcement__phone {
+    margin-left: auto;
   }
 
   .site-header__inner {

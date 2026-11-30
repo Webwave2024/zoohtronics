@@ -26,6 +26,11 @@ export async function startOnlinePayment({ order, user, navigate, onError }) {
     body: {},
   });
   const session = sessionResult.payment;
+  if (session.provider === "phonepe") {
+    if (!session.redirectUrl) throw new Error("PhonePe did not return a secure checkout link. Retry from your order page.");
+    window.location.assign(session.redirectUrl);
+    return;
+  }
   await loadRazorpay();
 
   const checkout = new window.Razorpay({

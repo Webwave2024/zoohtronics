@@ -370,6 +370,7 @@ model Payment {
   provider          String
   providerOrderId   String?
   providerPaymentId String?
+  providerCheckoutUrl String?      @db.Text
   amount            Decimal       @db.Decimal(10, 2)
   currency          String        @default("USD") @db.VarChar(3)
   failureReason     String?       @db.Text

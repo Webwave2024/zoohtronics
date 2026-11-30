@@ -215,6 +215,8 @@ export default function Header() {
         <span>Quality-checked refurbished tech</span>
         <span className="announcement__divider" />
         <span>A smarter second life for your next laptop</span>
+        <span className="announcement__divider" />
+        <a className="announcement__phone" href="tel:+919324816132">Call us: 93248 16132</a>
       </div>
       <header className="site-header">
         <div className="site-header__inner">

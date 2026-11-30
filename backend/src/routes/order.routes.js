@@ -92,6 +92,16 @@ router.post(
   })),
   asyncHandler(orderController.verifyRazorpayPayment),
 );
+router.post(
+  "/:id/payments/status",
+  paymentLimiter,
+  validate(z.object({
+    body: emptyBody,
+    params: paramsWithId,
+    query: z.object({}),
+  })),
+  asyncHandler(orderController.refreshPhonePePaymentStatus),
+);
 router.get(
   "/",
   validate(z.object({ body: emptyBody, params: z.object({}), query: pageQuery })),

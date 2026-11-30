@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import Brand from "./Brand";
 
 const currentYear = new Date().getFullYear();
@@ -26,11 +26,18 @@ export default function Footer() {
         </nav>
         <div className="site-footer__contact">
           <span>Have a question?</span>
-          <a href="mailto:hello@zohntronics.com"><Mail size={16} /> hello@zohntronics.com <ArrowUpRight size={14} /></a>
+          <a href="mailto:zohaantronics@gmail.com"><Mail size={16} /> zohaantronics@gmail.com <ArrowUpRight size={14} /></a>
+          <a href="tel:+919324816132"><Phone size={16} /> 93248 16132</a>
+          <p className="site-footer__address"><MapPin size={16} /> <span>Shop No. 9, Ground Floor, Mahatma Gandhi Market, Near Ambaji Medical, Kausa, Thane, Maharashtra - 400612</span></p>
         </div>
       </div>
       <div className="site-footer__bottom">
-        <span>© {currentYear} Zohntronics</span>
+        <span>
+  © {currentYear} Zohntronics. All Rights Reserved. | Developed by{" "}
+  <a href="https://webwavebusiness.com" target="_blank" rel="noopener noreferrer">
+    Webwave Business Pvt. Ltd.
+  </a>
+</span>
         <span>Thoughtfully renewed. Ready for what’s next.</span>
       </div>
     </footer>

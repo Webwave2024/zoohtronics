@@ -8,7 +8,7 @@ export default function Brand({ footer = false }) {
       aria-label="Zohntronics home"
     >
       <img src="/zohaantronics.jpeg" alt="logo" />
-      <span>ZOHNTRONICS</span>
+      <span>Zohaantronics Solutions</span>
     </Link>
   );
 }

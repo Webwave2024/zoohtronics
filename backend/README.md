@@ -52,8 +52,9 @@ itself as ready while the database is unreachable.
 ## Ecommerce API
 
 Set `DATABASE_URL` and a random `JWT_SECRET` (at least 32 characters) in
-`backend/.env`. Set the AWS and Razorpay values in that file to enable image
-uploads and online payments. Optionally set `PORT` (defaults to `3001`) and `CORS_ORIGIN`
+`backend/.env`. Set the AWS values for image uploads and PhonePe credentials for
+new online payments. Existing Razorpay orders continue to use their saved Razorpay
+configuration. Optionally set `PORT` (defaults to `3001`) and `CORS_ORIGIN`
 (comma-separated frontend origins; defaults to `http://localhost:5173`). Start
 the API from this directory with:
 
@@ -199,3 +200,25 @@ affected endpoints.
 Laptop search accepts `search`, `brand`, `grade`, `category`, `minPrice`,
 `maxPrice`, `featured`, `sort` (`newest`, `price_asc`, `price_desc`), `page`,
 and `pageSize` query parameters.
+# PhonePe Payment Gateway
+
+New online checkouts use PhonePe Standard Checkout. Keep all credentials on the backend; never add them to Vite variables or source control.
+
+Configure the following backend environment variables from the PhonePe Business Dashboard's Developer Settings:
+
+- `PHONEPE_ENV=SANDBOX` while completing PhonePe UAT; change to `PRODUCTION` only after PhonePe has approved UAT and issued production credentials.
+- `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, and `PHONEPE_CLIENT_VERSION` for the selected environment.
+- `PHONEPE_WEBHOOK_USERNAME` and `PHONEPE_WEBHOOK_PASSWORD` matching the webhook configured in the dashboard with SHA-256 username/password authentication.
+- `FRONTEND_URL` as the canonical public storefront origin (HTTPS in production).
+
+Configure the PhonePe webhook URL as `https://<your-api-host>/api/webhooks/phonepe`, subscribe to `checkout.order.completed` and `checkout.order.failed`, and use the same webhook username/password as the server environment. Do not expose the API directly without HTTPS.
+
+The PhonePe integration uses hosted checkout, backend OAuth token caching, server-generated merchant order IDs, order ownership and amount checks, signed-in status reconciliation after browser redirects, raw-body webhook authentication, and idempotent payment updates. Orders must use INR and be at least ₹1.00. Older Razorpay orders continue to use their existing payment flow.
+
+Apply the new database column before deploying the backend:
+
+```sh
+npm run db:deploy
+```
+
+Complete PhonePe's sandbox UAT for successful, failed, cancelled, pending, duplicate callback, and return-to-store flows before changing `PHONEPE_ENV` to `PRODUCTION`. PhonePe requires UAT sign-off before live production credentials are enabled.

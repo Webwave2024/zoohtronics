@@ -49,12 +49,10 @@ export default function HomePage() {
   } = useAppSelector((state) => state.catalog);
   const [activeHeroSlide, setActiveHeroSlide] = useState(0);
   const heroSlides = [
-    { src: "/heroImage.jpeg", alt: "A range of refurbished laptops" },
-    ...products.flatMap((product) => {
-      const image = product.images?.find((item) => (typeof item === "string" ? item : item?.url));
-      const src = typeof image === "string" ? image : image?.url;
-      return src ? [{ src, alt: image?.altText || product.title }] : [];
-    }),
+    { src: "/heroimage2.jpeg", alt: "Gaming laptops with colorful lighting" },
+    { src: "/heroimage3.jpeg", alt: "Laptops displayed in a modern workspace" },
+    { src: "/heroimage4.jpeg", alt: "Laptops displayed in a bright office" },
+    
   ]
     .filter((slide, index, slides) => slides.findIndex((item) => item.src === slide.src) === index)
     .slice(0, 5);
