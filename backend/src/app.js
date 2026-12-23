@@ -16,7 +16,10 @@ import errorHandler from "./middleware/error-handler.js";
 import asyncHandler from "./utils/async-handler.js";
 
 const app = express();
+app.set("trust proxy", 1);
 const defaultOrigins = [
+  "https://zohaantronics.com",
+  "https://www.zohaantronics.com",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "http://localhost:3000",
@@ -24,7 +27,7 @@ const defaultOrigins = [
 ];
 const configuredOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 const allowedOrigins = new Set([...defaultOrigins, ...configuredOrigins]);
 
