@@ -77,7 +77,7 @@ const guestCheckoutBody = z.object({
   shippingAddress,
   items: z.array(z.object({ laptopId: z.string().min(1).max(100), quantity: z.number().int().min(1).max(20) })).min(1).max(30)
     .refine((items) => new Set(items.map((item) => item.laptopId)).size === items.length, "Each product can appear only once."),
-  paymentMethod: z.enum(["CARD", "CASH_ON_DELIVERY"]),
+  paymentMethod: z.enum(["CARD", "UPI", "CASH_ON_DELIVERY"]),
   ...gstFields,
 }).superRefine(gstCheckoutRefinement);
 

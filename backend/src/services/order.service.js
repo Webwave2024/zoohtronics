@@ -28,6 +28,15 @@ const orderInclude = {
   shipments: { orderBy: { createdAt: "desc" } },
 };
 
+const CARD_CONVENIENCE_FEE_RATE = new Prisma.Decimal("0.0199");
+
+function calculateCardFee(baseAmount, paymentMethod) {
+  if (paymentMethod !== "CARD" || baseAmount.lte(0)) {
+    return new Prisma.Decimal(0);
+  }
+  return baseAmount.mul(CARD_CONVENIENCE_FEE_RATE).toDecimalPlaces(2);
+}
+
 function copyAddress(address, type) {
   return {
     type,
@@ -113,8 +122,12 @@ async function checkout(user, data) {
         data.couponCode,
         subtotal,
       );
-      const totalAmount = subtotal.minus(discountAmount).toDecimalPlaces(2);
-      const isFullyDiscounted = totalAmount.isZero();
+      const shippingAmount = new Prisma.Decimal(0);
+      const taxAmount = new Prisma.Decimal(0);
+      const basePayable = subtotal.minus(discountAmount).plus(shippingAmount).plus(taxAmount).toDecimalPlaces(2);
+      const convenienceFee = calculateCardFee(basePayable, data.paymentMethod);
+      const totalAmount = basePayable.plus(convenienceFee).toDecimalPlaces(2);
+      const isFullyDiscounted = basePayable.isZero();
       const isPhonePePayment = data.paymentMethod !== "CASH_ON_DELIVERY" && !isFullyDiscounted;
       if (isPhonePePayment && currency !== "INR") {
         throw new AppError(400, "PhonePe checkout supports INR orders only. Choose cash on delivery for this currency.");
@@ -138,10 +151,13 @@ async function checkout(user, data) {
           companyName: data.companyName || null,
           gstin: data.gstin || null,
           subtotal,
-          shippingAmount: 0,
+          shippingAmount,
           discountAmount,
-          taxAmount: 0,
+          taxAmount,
           totalAmount,
+          ...(convenienceFee.gt(0)
+            ? { notes: `Credit Card convenience fee (1.99%): ${currency} ${convenienceFee.toFixed(2)}` }
+            : {}),
           currency,
           userId: user.id,
           items: {
@@ -267,15 +283,20 @@ async function guestCheckout(data, idempotencyKey) {
         subtotal = subtotal.plus(laptop.price.mul(quantity));
       }
       subtotal = subtotal.toDecimalPlaces(2);
-      const totalAmount = subtotal;
-      if (data.paymentMethod === "CARD" && currency !== "INR") {
+      const shippingAmount = new Prisma.Decimal(0);
+      const taxAmount = new Prisma.Decimal(0);
+      const basePayable = subtotal.plus(shippingAmount).plus(taxAmount).toDecimalPlaces(2);
+      const isOnlinePayment = data.paymentMethod !== "CASH_ON_DELIVERY";
+      const convenienceFee = calculateCardFee(basePayable, data.paymentMethod);
+      const totalAmount = basePayable.plus(convenienceFee).toDecimalPlaces(2);
+      if (isOnlinePayment && currency !== "INR") {
         throw new AppError(400, "PhonePe checkout supports INR orders only.");
       }
-      if (data.paymentMethod === "CARD" && totalAmount.lessThan(1)) {
+      if (isOnlinePayment && totalAmount.lessThan(1)) {
         throw new AppError(400, "PhonePe checkout requires a payable amount of at least ₹1.00.");
       }
-      const amountPaise = data.paymentMethod === "CARD" ? BigInt(totalAmount.mul(100).toFixed(0)) : null;
-      const paymentExpiresAt = data.paymentMethod === "CARD" ? new Date(Date.now() + 15 * 60 * 1000) : null;
+      const amountPaise = isOnlinePayment ? BigInt(totalAmount.mul(100).toFixed(0)) : null;
+      const paymentExpiresAt = isOnlinePayment ? new Date(Date.now() + 15 * 60 * 1000) : null;
       const address = data.shippingAddress;
       const order = await tx.order.create({
         data: {
@@ -285,10 +306,13 @@ async function guestCheckout(data, idempotencyKey) {
           companyName: data.companyName || null,
           gstin: data.gstin || null,
           subtotal,
-          shippingAmount: 0,
+          shippingAmount,
           discountAmount: 0,
-          taxAmount: 0,
+          taxAmount,
           totalAmount,
+          ...(convenienceFee.gt(0)
+            ? { notes: `Credit Card convenience fee (1.99%): ${currency} ${convenienceFee.toFixed(2)}` }
+            : {}),
           currency,
           status: "PENDING",
           paymentStatus: "PENDING",
@@ -307,7 +331,7 @@ async function guestCheckout(data, idempotencyKey) {
           addresses: { create: [copyAddress(address, "SHIPPING"), copyAddress(address, "BILLING")] },
           payments: { create: {
             method: data.paymentMethod,
-            provider: data.paymentMethod === "CARD" ? "phonepe" : "manual",
+            provider: isOnlinePayment ? "phonepe" : "manual",
             amount: totalAmount,
             ...(amountPaise == null ? {} : { amountPaise }),
             currency,

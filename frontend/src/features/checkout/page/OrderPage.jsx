@@ -148,6 +148,10 @@ export default function OrderPage() {
           {Number(order.discountAmount) > 0 && <div><span>Discount</span><strong className="discount-amount typography-strong">−{formatPrice(order.discountAmount, order.currency)}</strong></div>}
           <div><span>Shipping</span><strong className="typography-strong">{Number(order.shippingAmount) ? formatPrice(order.shippingAmount, order.currency) : "Free"}</strong></div>
           <div><span>Taxes</span><strong className="typography-strong">{Number(order.taxAmount) ? formatPrice(order.taxAmount, order.currency) : formatPrice(0, order.currency)}</strong></div>
+          {(() => {
+            const fee = Math.round((Number(order.totalAmount) - Number(order.subtotal) + Number(order.discountAmount) - Number(order.shippingAmount) - Number(order.taxAmount)) * 100) / 100;
+            return fee > 0 ? <div><span>Credit Card convenience fee (1.99%)</span><strong className="typography-strong">{formatPrice(fee, order.currency)}</strong></div> : null;
+          })()}
           <div className="order-summary__total"><span>Total</span><strong className="typography-strong">{formatPrice(order.totalAmount, order.currency)}</strong></div>
           <p className="typography-body">Payment status: {prettyStatus(order.paymentStatus)}</p>
           <Link className="button button--outline button--full" to="/">Continue shopping <ArrowRight size={15} /></Link>

@@ -41,6 +41,7 @@ export default function CheckoutPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const [guestSubmitting, setGuestSubmitting] = useState(false);
   const [paymentStarting, setPaymentStarting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("UPI");
   const guestCheckoutAttempt = useRef({ payload: "", key: "" });
 
   const items = cart?.items || [];
@@ -87,7 +88,7 @@ export default function CheckoutPage() {
     if (authenticated) {
       const result = await dispatch(placeOrder({
         shippingAddressId: activeAddress,
-        paymentMethod: "CARD",
+        paymentMethod,
         ...(coupon ? { couponCode: coupon.code } : {}),
         ...(requestGstInvoice ? { companyName: companyName.trim(), gstin: gstin.trim().toUpperCase() } : {}),
       }));
@@ -110,7 +111,7 @@ export default function CheckoutPage() {
             countryCode: "IN",
           },
           items: items.map((item) => ({ laptopId: item.laptopId || item.laptop.id, quantity: item.quantity })),
-          paymentMethod: "CARD",
+          paymentMethod,
           ...(requestGstInvoice ? { companyName: companyName.trim(), gstin: gstin.trim().toUpperCase() } : {}),
         };
         const serializedPayload = JSON.stringify(guestPayload);
@@ -147,7 +148,11 @@ export default function CheckoutPage() {
 
   const subtotal = Number(cart?.subtotal || 0);
   const discount = Number(coupon?.discountAmount || 0);
-  const total = coupon ? Number(coupon.totalAmount) : subtotal;
+  const deliveryCharges = 0;
+  const gstCharges = 0;
+  const basePayable = Math.max(0, (coupon ? Number(coupon.totalAmount) : subtotal) + deliveryCharges + gstCharges);
+  const convenienceFee = paymentMethod === "CARD" ? Math.round(basePayable * 0.0199 * 100) / 100 : 0;
+  const total = Math.round((basePayable + convenienceFee) * 100) / 100;
   const currency = cart?.currency || items[0]?.laptop?.currency || "INR";
   const guestDetailsComplete = [guestContact.email, guestContact.firstName, guestContact.lastName, guestContact.phone, guestContact.addressLine1, guestContact.city, guestContact.state, guestContact.postalCode].every((value) => value.trim());
   const gstDetailsValid = !requestGstInvoice || (companyName.trim() && gstinPattern.test(gstin.trim().toUpperCase()));
@@ -244,7 +249,38 @@ export default function CheckoutPage() {
           <section className="checkout-card">
             <div className="checkout-card__heading"><span className="step-number">2</span><div><h2 className="typography-h2">Payment method</h2><p className="typography-body">Online payments are securely processed by PhonePe.</p></div></div>
             <div className="payment-options">
-              <label className="is-selected typography-label"><input type="radio" name="paymentMethod" value="CARD" checked readOnly  className="typography-field"/><CreditCard size={19} /><span><strong className="typography-strong">Pay online with PhonePe</strong><small className="typography-small">UPI, cards, net banking & available payment options</small></span><i /></label>
+              <label className={`${paymentMethod === "UPI" ? "is-selected " : ""}typography-label`}>
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="UPI"
+                  checked={paymentMethod === "UPI"}
+                  onChange={() => setPaymentMethod("UPI")}
+                  className="typography-field"
+                />
+                <ShieldCheck size={19} />
+                <span>
+                  <strong className="typography-strong">UPI / Net Banking / Wallet (PhonePe)</strong>
+                  <small className="typography-small">No additional convenience fee</small>
+                </span>
+                <i />
+              </label>
+              <label className={`${paymentMethod === "CARD" ? "is-selected " : ""}typography-label`}>
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="CARD"
+                  checked={paymentMethod === "CARD"}
+                  onChange={() => setPaymentMethod("CARD")}
+                  className="typography-field"
+                />
+                <CreditCard size={19} />
+                <span>
+                  <strong className="typography-strong">Credit Card (PhonePe)</strong>
+                  <small className="typography-small">1.99% convenience fee applies and is included below</small>
+                </span>
+                <i />
+              </label>
             </div>
             <p className="payment-security typography-body"><ShieldCheck size={15} /> Your payment details are handled securely by the payment provider.</p>
           </section>
@@ -271,11 +307,18 @@ export default function CheckoutPage() {
           </form>}
           <div><span>Product price</span><strong className="typography-strong">{formatPrice(subtotal, currency)}</strong></div>
           {coupon && <div><span>Discount</span><strong className="discount-amount typography-strong">−{formatPrice(discount, currency)}</strong></div>}
-          <div><span>Delivery</span><strong className="typography-strong">{formatPrice(0, currency)}</strong></div>
-          <div><span>GST / taxes</span><strong className="typography-strong">{formatPrice(0, currency)}</strong></div>
-          <div><span>Payment processing fee</span><strong className="typography-strong">{formatPrice(0, currency)}</strong></div>
-          <p className="typography-body">No additional payment fee is applied. Taxes and delivery charges are currently ₹0.</p>
-          <div className="order-summary__total"><span>Final payable</span><strong className="typography-strong">{formatPrice(total, currency)}</strong></div>
+          <div><span>Delivery charges</span><strong className="typography-strong">{formatPrice(deliveryCharges, currency)}</strong></div>
+          <div><span>GST</span><strong className="typography-strong">{formatPrice(gstCharges, currency)}</strong></div>
+          <div>
+            <span>{paymentMethod === "CARD" ? "Credit Card convenience fee (1.99%)" : "Payment convenience fee"}</span>
+            <strong className="typography-strong">{formatPrice(convenienceFee, currency)}</strong>
+          </div>
+          <p className="typography-body">
+            {paymentMethod === "CARD"
+              ? "A 1.99% credit card convenience fee is included in the total payable amount before you confirm payment."
+              : "No convenience fee is applied for UPI, net banking, or wallet payments."}
+          </p>
+          <div className="order-summary__total"><span>Total payable</span><strong className="typography-strong">{formatPrice(total, currency)}</strong></div>
           {placeOrderError && <div className="notice notice--error">{placeOrderError}</div>}
           {checkoutError && <div className="notice notice--error">{checkoutError}</div>}
           <button className="button button--primary button--full checkout-submit typography-button" type="button" onClick={completeCheckout} disabled={disabled}>
