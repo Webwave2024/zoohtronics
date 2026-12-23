@@ -443,15 +443,17 @@ export default function Header() {
                 </div>
               )}
             </div>
-            <button className="icon-button header-action typography-button" type="button" aria-label={`Wishlist, ${wishlist.length} saved`} onClick={() => openPrivatePage("/saved")}>
-              <Heart size={20} /><span className="header-action__label">Saved</span>{wishlist.length > 0 && <i>{wishlist.length}</i>}
-            </button>
-            <button className="icon-button header-action typography-button" type="button" aria-label={`Shopping cart, ${itemCount} items`} onClick={() => navigate("/cart")}>
-              <ShoppingBag size={20} /><span className="header-action__label">Bag</span>{itemCount > 0 && <i>{itemCount}</i>}
-            </button>
-            <button className="icon-button header-action account-action typography-button" type="button" aria-label={user ? "Your account" : "Sign in"} onClick={() => openPrivatePage("/account")}>
-              <UserRound size={19} /><span className="header-action__label">{user?.firstName || "Account"}</span>
-            </button>
+            <div className="header-icon-actions">
+              <button className="icon-button header-action typography-button" type="button" aria-label={`Wishlist, ${wishlist.length} saved`} onClick={() => openPrivatePage("/saved")}>
+                <Heart size={20} /><span className="header-action__label">Saved</span>{wishlist.length > 0 && <i>{wishlist.length}</i>}
+              </button>
+              <button className="icon-button header-action typography-button" type="button" aria-label={`Shopping cart, ${itemCount} items`} onClick={() => navigate("/cart")}>
+                <ShoppingBag size={20} /><span className="header-action__label">Bag</span>{itemCount > 0 && <i>{itemCount}</i>}
+              </button>
+              <button className="icon-button header-action account-action typography-button" type="button" aria-label={user ? "Your account" : "Sign in"} onClick={() => openPrivatePage("/account")}>
+                <UserRound size={19} /><span className="header-action__label">{user?.firstName || "Account"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
