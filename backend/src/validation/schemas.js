@@ -22,6 +22,19 @@ const idRequest = z.object({
   query: z.object({}),
 });
 
+const inquiryRequest = z.object({
+  body: z.object({
+    name: z.string().trim().min(1).max(100),
+    email: z.string().trim().email().max(254),
+    phone: z.string().trim().max(30).optional(),
+    subject: z.string().trim().min(3).max(160),
+    message: z.string().trim().min(10).max(5000),
+    website: z.string().max(200).optional(),
+  }),
+  params: z.object({}),
+  query: z.object({}),
+});
+
 const registerBody = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
   password: z.string().min(8).max(72).refine(
@@ -36,6 +49,17 @@ const registerBody = z.object({
 const loginBody = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
   password: z.string().min(1).max(72).refine(
+    (value) => Buffer.byteLength(value, "utf8") <= 72,
+    { message: "Password must be at most 72 bytes." },
+  ),
+});
+const forgotPasswordBody = z.object({
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+});
+const resetPasswordBody = z.object({
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code sent to your email."),
+  newPassword: z.string().min(8).max(72).refine(
     (value) => Buffer.byteLength(value, "utf8") <= 72,
     { message: "Password must be at most 72 bytes." },
   ),
@@ -159,8 +183,11 @@ export {
   emptyBody,
   paginatedRequest,
   idRequest,
+  inquiryRequest,
   registerBody,
   loginBody,
+  forgotPasswordBody,
+  resetPasswordBody,
   passwordChangeBody,
   profileUpdateBody,
   categoryBody,

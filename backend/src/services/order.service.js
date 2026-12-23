@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma.js";
 import AppError from "../utils/app-error.js";
@@ -41,6 +41,28 @@ function copyAddress(address, type) {
     postalCode: address.postalCode,
     countryCode: address.countryCode,
   };
+}
+
+function guestTokenFor(orderId, idempotencyKey) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) throw new AppError(500, "JWT_SECRET must be configured with at least 32 characters.");
+  return createHmac("sha256", secret).update(`guest-order:${orderId}:${idempotencyKey}`).digest("base64url");
+}
+
+function guestTokenHash(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function checkoutKeyHash(key) {
+  return createHash("sha256").update(key).digest("hex");
+}
+
+function guestCheckoutResult(order, key, fingerprint) {
+  if (order.guestCheckoutFingerprint !== fingerprint) {
+    throw new AppError(409, "This checkout request was already used with different details. Start checkout again.");
+  }
+  const guestAccessToken = guestTokenFor(order.id, key);
+  return { order, guestAccessToken };
 }
 
 async function checkout(user, data) {
@@ -93,6 +115,13 @@ async function checkout(user, data) {
       );
       const totalAmount = subtotal.minus(discountAmount).toDecimalPlaces(2);
       const isFullyDiscounted = totalAmount.isZero();
+      const isPhonePePayment = data.paymentMethod !== "CASH_ON_DELIVERY" && !isFullyDiscounted;
+      if (isPhonePePayment && currency !== "INR") {
+        throw new AppError(400, "PhonePe checkout supports INR orders only. Choose cash on delivery for this currency.");
+      }
+      if (isPhonePePayment && totalAmount.lessThan(1)) {
+        throw new AppError(400, "PhonePe checkout requires a payable amount of at least ₹1.00.");
+      }
       const paymentExpiresAt = !isFullyDiscounted && data.paymentMethod !== "CASH_ON_DELIVERY"
         ? new Date(Date.now() + 15 * 60 * 1000)
         : null;
@@ -106,6 +135,8 @@ async function checkout(user, data) {
             : {}),
           customerEmail: user.email,
           customerPhone: shippingAddress.phone,
+          companyName: data.companyName || null,
+          gstin: data.gstin || null,
           subtotal,
           shippingAmount: 0,
           discountAmount,
@@ -138,6 +169,9 @@ async function checkout(user, data) {
                 ? "discount"
                 : data.paymentMethod === "CASH_ON_DELIVERY" ? "manual" : "phonepe",
               amount: totalAmount,
+              ...(data.paymentMethod !== "CASH_ON_DELIVERY" && !isFullyDiscounted
+                ? { amountPaise: BigInt(totalAmount.mul(100).toFixed(0)) }
+                : {}),
               currency,
               status: isFullyDiscounted ? "SUCCEEDED" : "PENDING",
               ...(isFullyDiscounted ? { paidAt: new Date() } : {}),
@@ -202,6 +236,138 @@ async function checkout(user, data) {
     },
     { isolationLevel: "Serializable" },
   );
+}
+
+async function guestCheckout(data, idempotencyKey) {
+  if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+    throw new AppError(400, "A valid checkout idempotency key is required.");
+  }
+  const keyHash = checkoutKeyHash(idempotencyKey);
+  const fingerprint = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  const existing = await prisma.order.findUnique({ where: { guestCheckoutKey: keyHash }, include: orderInclude });
+  if (existing) return guestCheckoutResult(existing, idempotencyKey, fingerprint);
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const duplicate = await tx.order.findUnique({ where: { guestCheckoutKey: keyHash }, include: orderInclude });
+      if (duplicate) return guestCheckoutResult(duplicate, idempotencyKey, fingerprint);
+
+      const requestedItems = data.items;
+      const laptops = await tx.laptop.findMany({ where: { id: { in: requestedItems.map((item) => item.laptopId) } } });
+      const productById = new Map(laptops.map((laptop) => [laptop.id, laptop]));
+      const cartItems = requestedItems.map((requested) => ({ laptop: productById.get(requested.laptopId), quantity: requested.quantity }));
+      let currency;
+      let subtotal = new Prisma.Decimal(0);
+      for (const item of cartItems) {
+        const { laptop, quantity } = item;
+        if (!laptop || laptop.status !== "ACTIVE") throw new AppError(409, "A selected laptop is no longer available.");
+        if (quantity > laptop.stockQuantity) throw new AppError(409, `Insufficient stock for ${laptop.title}.`);
+        currency ||= laptop.currency;
+        if (currency !== laptop.currency) throw new AppError(409, "All items in a cart must use the same currency.");
+        subtotal = subtotal.plus(laptop.price.mul(quantity));
+      }
+      subtotal = subtotal.toDecimalPlaces(2);
+      const totalAmount = subtotal;
+      if (data.paymentMethod === "CARD" && currency !== "INR") {
+        throw new AppError(400, "PhonePe checkout supports INR orders only.");
+      }
+      if (data.paymentMethod === "CARD" && totalAmount.lessThan(1)) {
+        throw new AppError(400, "PhonePe checkout requires a payable amount of at least ₹1.00.");
+      }
+      const amountPaise = data.paymentMethod === "CARD" ? BigInt(totalAmount.mul(100).toFixed(0)) : null;
+      const paymentExpiresAt = data.paymentMethod === "CARD" ? new Date(Date.now() + 15 * 60 * 1000) : null;
+      const address = data.shippingAddress;
+      const order = await tx.order.create({
+        data: {
+          orderNumber: `ZOH-${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`,
+          customerEmail: data.email,
+          customerPhone: address.phone,
+          companyName: data.companyName || null,
+          gstin: data.gstin || null,
+          subtotal,
+          shippingAmount: 0,
+          discountAmount: 0,
+          taxAmount: 0,
+          totalAmount,
+          currency,
+          status: "PENDING",
+          paymentStatus: "PENDING",
+          paymentExpiresAt,
+          userId: null,
+          guestCheckoutKey: keyHash,
+          guestCheckoutFingerprint: fingerprint,
+          items: { create: cartItems.map(({ laptop, quantity }) => ({
+            productTitle: laptop.title,
+            productSku: laptop.sku,
+            unitPrice: laptop.price,
+            quantity,
+            refurbishmentGrade: laptop.refurbishmentGrade,
+            laptopId: laptop.id,
+          })) },
+          addresses: { create: [copyAddress(address, "SHIPPING"), copyAddress(address, "BILLING")] },
+          payments: { create: {
+            method: data.paymentMethod,
+            provider: data.paymentMethod === "CARD" ? "phonepe" : "manual",
+            amount: totalAmount,
+            ...(amountPaise == null ? {} : { amountPaise }),
+            currency,
+            status: "PENDING",
+          } },
+        },
+        include: orderInclude,
+      });
+
+      const guestAccessToken = guestTokenFor(order.id, idempotencyKey);
+      const storedOrder = await tx.order.update({
+        where: { id: order.id },
+        data: { guestAccessTokenHash: guestTokenHash(guestAccessToken) },
+        include: orderInclude,
+      });
+      for (const item of cartItems) {
+        const { laptop, quantity } = item;
+        const result = await tx.laptop.updateMany({
+          where: { id: laptop.id, status: "ACTIVE", stockQuantity: { gte: quantity } },
+          data: {
+            stockQuantity: { decrement: quantity },
+            ...(laptop.stockQuantity === quantity ? { status: "OUT_OF_STOCK" } : {}),
+          },
+        });
+        if (!result.count) throw new AppError(409, `Stock changed while checking out ${laptop.title}.`);
+        await tx.inventoryMovement.create({ data: {
+          laptopId: laptop.id,
+          orderId: storedOrder.id,
+          type: "SALE",
+          quantityChange: -quantity,
+          previousStock: laptop.stockQuantity,
+          newStock: laptop.stockQuantity - quantity,
+          reason: `Stock reserved for guest order ${storedOrder.orderNumber}`,
+        } });
+      }
+      return { order: storedOrder, guestAccessToken };
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    if (error?.code !== "P2002") throw error;
+    const duplicate = await prisma.order.findUnique({ where: { guestCheckoutKey: keyHash }, include: orderInclude });
+    if (!duplicate) throw error;
+    return guestCheckoutResult(duplicate, idempotencyKey, fingerprint);
+  }
+}
+
+async function getGuestOrder(id, accessToken) {
+  if (typeof accessToken !== "string" || accessToken.length < 32 || accessToken.length > 256) {
+    throw new AppError(404, "Order not found.");
+  }
+  const order = await prisma.order.findFirst({
+    where: { id, userId: null, guestAccessTokenHash: guestTokenHash(accessToken) },
+    include: orderInclude,
+  });
+  if (!order) throw new AppError(404, "Order not found.");
+  return order;
+}
+
+async function cancelGuestOrder(id, accessToken) {
+  await getGuestOrder(id, accessToken);
+  return cancelOrder(null, id, false, null, false, guestTokenHash(accessToken));
 }
 
 async function listOrders(userId, isAdmin, query = {}) {
@@ -269,13 +435,19 @@ async function cancelOrder(
   isAdmin = false,
   adminId = userId,
   allowPaymentProcessing = false,
+  guestAccessTokenHash = null,
 ) {
+  const ownerWhere = isAdmin
+    ? { id }
+    : guestAccessTokenHash
+      ? { id, userId: null, guestAccessTokenHash }
+      : { id, userId };
   const cancellablePaymentStatuses = allowPaymentProcessing
     ? ["PENDING", "PROCESSING", "FAILED", "CANCELLED"]
     : ["PENDING", "FAILED", "CANCELLED"];
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
-      where: isAdmin ? { id } : { id, userId },
+      where: ownerWhere,
       include: { items: true },
     });
     if (!order) throw new AppError(404, "Order not found.");
@@ -291,7 +463,7 @@ async function cancelOrder(
         id,
         status: { in: ["PENDING", "PAYMENT_PROCESSING"] },
         paymentStatus: { in: cancellablePaymentStatuses },
-        ...(isAdmin ? {} : { userId }),
+        ...ownerWhere,
       },
       data: { status: "CANCELLED", paymentStatus: "CANCELLED", paymentExpiresAt: null },
     });
@@ -416,7 +588,7 @@ async function updatePaymentStatus(id, status, failureReason) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({ where: { id } });
     if (!payment) throw new AppError(404, "Payment not found.");
-    if (["razorpay", "phonepe"].includes(payment.provider)) {
+    if (!["manual", "discount"].includes(payment.provider)) {
       throw new AppError(409, "Gateway payments must be reconciled through verified provider callbacks.");
     }
     const order = await tx.order.findUnique({ where: { id: payment.orderId } });
@@ -568,6 +740,9 @@ async function updateShipment(id, data) {
 
 export {
   checkout,
+  guestCheckout,
+  getGuestOrder,
+  cancelGuestOrder,
   listOrders,
   listAdminOrders,
   getOrder,

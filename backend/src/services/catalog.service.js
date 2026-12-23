@@ -181,6 +181,10 @@ async function listCategories() {
   });
 }
 
+async function listAdminCategories() {
+  return prisma.category.findMany({ orderBy: { name: "asc" } });
+}
+
 async function getSuggestions(search) {
   const laptops = await prisma.laptop.findMany({
     where: {
@@ -411,6 +415,7 @@ export {
   getTrendingProducts,
   getProduct,
   listCategories,
+  listAdminCategories,
   getSuggestions,
   getFilterOptions,
   createCategory,

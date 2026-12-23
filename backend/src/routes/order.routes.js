@@ -1,6 +1,6 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { rateLimit } from "express-rate-limit";
 import * as orderController from "../controllers/order.controller.js";
 import { authenticate, requireAdmin } from "../middleware/authenticate.js";
 import validate from "../middleware/validate.js";
@@ -52,17 +52,72 @@ const shipmentStatuses = [
   "CANCELLED",
 ];
 
+const gstFields = {
+  companyName: z.string().trim().min(1).max(200).optional(),
+  gstin: z.string().trim().toUpperCase().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "Enter a valid 15-character GSTIN.").optional(),
+};
+const shippingAddress = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(8).max(30),
+  addressLine1: z.string().trim().min(1).max(250),
+  addressLine2: z.string().trim().max(250).optional(),
+  city: z.string().trim().min(1).max(100),
+  state: z.string().trim().min(1).max(100),
+  postalCode: z.string().trim().min(4).max(20),
+  countryCode: z.string().length(2).transform((value) => value.toUpperCase()),
+});
+const gstCheckoutRefinement = (data, context) => {
+  if (Boolean(data.companyName) !== Boolean(data.gstin)) {
+    context.addIssue({ code: "custom", message: "Enter both company name and GSTIN for a GST invoice." });
+  }
+};
+const guestCheckoutBody = z.object({
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  shippingAddress,
+  items: z.array(z.object({ laptopId: z.string().min(1).max(100), quantity: z.number().int().min(1).max(20) })).min(1).max(30)
+    .refine((items) => new Set(items.map((item) => item.laptopId)).size === items.length, "Each product can appear only once."),
+  paymentMethod: z.enum(["CARD", "CASH_ON_DELIVERY"]),
+  ...gstFields,
+}).superRefine(gstCheckoutRefinement);
+
+const authenticatedCheckoutBody = z.object({
+  shippingAddressId: z.string().min(1),
+  billingAddressId: z.string().min(1).optional(),
+  paymentMethod: z.enum(paymentMethods),
+  couponCode: z.string().trim().min(1).max(40).optional(),
+  ...gstFields,
+}).superRefine(gstCheckoutRefinement);
+
+const emptyOrderRequest = z.object({ body: emptyBody, params: paramsWithId, query: z.object({}) });
+
+router.post(
+  "/guest-checkout",
+  checkoutLimiter,
+  validate(z.object({ body: guestCheckoutBody, params: z.object({}), query: z.object({}) })),
+  asyncHandler(orderController.guestCheckout),
+);
+router.get("/guest/:id", validate(emptyOrderRequest), asyncHandler(orderController.getGuestOrder));
+router.post("/guest/:id/cancel", validate(emptyOrderRequest), asyncHandler(orderController.cancelGuestOrder));
+router.post(
+  "/guest/:id/payments/session",
+  paymentLimiter,
+  validate(z.object({ body: emptyBody, params: paramsWithId, query: z.object({}) })),
+  asyncHandler(orderController.createGuestPaymentSession),
+);
+router.post(
+  "/guest/:id/payments/status",
+  paymentLimiter,
+  validate(z.object({ body: emptyBody, params: paramsWithId, query: z.object({}) })),
+  asyncHandler(orderController.refreshGuestPaymentStatus),
+);
+
 router.use(authenticate);
 router.post(
   "/checkout",
   checkoutLimiter,
   validate(z.object({
-    body: z.object({
-      shippingAddressId: z.string().min(1),
-      billingAddressId: z.string().min(1).optional(),
-      paymentMethod: z.enum(paymentMethods),
-      couponCode: z.string().trim().min(1).max(40).optional(),
-    }),
+    body: authenticatedCheckoutBody,
     params: z.object({}),
     query: z.object({}),
   })),
@@ -76,21 +131,7 @@ router.post(
     params: paramsWithId,
     query: z.object({}),
   })),
-  asyncHandler(orderController.createRazorpayPaymentSession),
-);
-router.post(
-  "/:id/payments/verify",
-  paymentLimiter,
-  validate(z.object({
-    body: z.object({
-      razorpay_order_id: z.string().min(1).max(100),
-      razorpay_payment_id: z.string().min(1).max(100),
-      razorpay_signature: z.string().regex(/^[a-fA-F0-9]{64}$/),
-    }),
-    params: paramsWithId,
-    query: z.object({}),
-  })),
-  asyncHandler(orderController.verifyRazorpayPayment),
+  asyncHandler(orderController.createPaymentSession),
 );
 router.post(
   "/:id/payments/status",

@@ -238,12 +238,12 @@ export default function Header() {
                 <div className="nav-dropdown-menu nav-dropdown-menu--products" role="menu">
                   <button
                     type="button"
-                    className="nav-dropdown-link nav-dropdown-link--featured"
+                    className="nav-dropdown-link nav-dropdown-link--featured typography-button"
                     onClick={handleSelectAllProducts}
                   >
                     <div className="nav-dropdown-link__left">
                       <Sparkles size={15} />
-                      <strong>All Products</strong>
+                      <strong className="typography-strong">All Products</strong>
                     </div>
                     {totalProductsCount > 0 && <span className="nav-badge">{totalProductsCount} in stock</span>}
                   </button>
@@ -254,7 +254,7 @@ export default function Header() {
                       {appleBrand && (
                         <button
                           type="button"
-                          className="nav-dropdown-link"
+                          className="nav-dropdown-link typography-button"
                           onClick={() => handleSelectBrand(appleBrand.name)}
                         >
                           <div className="nav-dropdown-link__left">
@@ -267,7 +267,7 @@ export default function Header() {
                       {pcLaptopsCount > 0 && (
                         <button
                           type="button"
-                          className="nav-dropdown-link"
+                          className="nav-dropdown-link typography-button"
                           onClick={handleSelectWindowsLaptops}
                         >
                           <div className="nav-dropdown-link__left">
@@ -287,7 +287,7 @@ export default function Header() {
                         <button
                           key={cat.id || cat.slug}
                           type="button"
-                          className="nav-dropdown-link"
+                          className="nav-dropdown-link typography-button"
                           onClick={() => handleSelectCategory(cat)}
                         >
                           <div className="nav-dropdown-link__left">
@@ -300,7 +300,7 @@ export default function Header() {
                   )}
 
                   {!appleBrand && pcLaptopsCount === 0 && availableCategories.length === 0 && (
-                    <p className="nav-dropdown-empty">
+                    <p className="nav-dropdown-empty typography-body">
                       {filtersStatus === "loading" ? "Loading catalog…" : "No products currently available"}
                     </p>
                   )}
@@ -328,7 +328,7 @@ export default function Header() {
                       <button
                         key={brand.name}
                         type="button"
-                        className="nav-dropdown-link"
+                        className="nav-dropdown-link typography-button"
                         onClick={() => handleSelectBrand(brand.name)}
                       >
                         <span>{brand.name}</span>
@@ -336,13 +336,13 @@ export default function Header() {
                       </button>
                     ))
                   ) : (
-                    <p className="nav-dropdown-empty">
+                    <p className="nav-dropdown-empty typography-body">
                       {filtersStatus === "loading" ? "Loading brands…" : "No brands currently in stock"}
                     </p>
                   )}
                   <button
                     type="button"
-                    className="nav-dropdown-link nav-dropdown-link--view-all"
+                    className="nav-dropdown-link nav-dropdown-link--view-all typography-button"
                     onClick={handleSelectAllProducts}
                   >
                     <span>Browse all laptops</span>
@@ -372,7 +372,7 @@ export default function Header() {
                       <button
                         key={tier.label}
                         type="button"
-                        className="nav-dropdown-link"
+                        className="nav-dropdown-link typography-button"
                         onClick={() => handleSelectBudget(tier)}
                       >
                         <div className="nav-dropdown-link__left">
@@ -385,13 +385,13 @@ export default function Header() {
                       </button>
                     ))
                   ) : (
-                    <p className="nav-dropdown-empty">
+                    <p className="nav-dropdown-empty typography-body">
                       {filtersStatus === "loading" ? "Loading prices…" : "No budget ranges available"}
                     </p>
                   )}
                   <button
                     type="button"
-                    className="nav-dropdown-link nav-dropdown-link--view-all"
+                    className="nav-dropdown-link nav-dropdown-link--view-all typography-button"
                     onClick={handleSelectAllProducts}
                   >
                     <span>All price ranges</span>
@@ -421,35 +421,35 @@ export default function Header() {
                   }}
                   placeholder="Search laptops, brands, or specs"
                   value={term}
-                />
-                {term && <button className="search-clear" type="button" aria-label="Clear search" onClick={() => { setTerm(""); dispatch(clearSuggestions()); }}>×</button>}
-                <button className="header-search__submit" type="submit" aria-label="Search">
+                 className="typography-field"/>
+                {term && <button className="search-clear typography-button" type="button" aria-label="Clear search" onClick={() => { setTerm(""); dispatch(clearSuggestions()); }}>×</button>}
+                <button className="header-search__submit typography-button" type="submit" aria-label="Search">
                   <Search size={16} aria-hidden="true" />
                 </button>
               </form>
               {searchOpen && term.trim().length >= 2 && (
                 <div className="search-dropdown">
-                  {suggestionsStatus === "loading" && <p className="search-dropdown__state">Finding your match…</p>}
-                  {suggestionsStatus === "failed" && <p className="search-dropdown__state">{suggestionsError}</p>}
-                  {suggestionsStatus === "succeeded" && suggestions.length === 0 && <p className="search-dropdown__state">No suggestions yet. Search all products instead.</p>}
+                  {suggestionsStatus === "loading" && <p className="search-dropdown__state typography-body">Finding your match…</p>}
+                  {suggestionsStatus === "failed" && <p className="search-dropdown__state typography-body">{suggestionsError}</p>}
+                  {suggestionsStatus === "succeeded" && suggestions.length === 0 && <p className="search-dropdown__state typography-body">No suggestions yet. Search all products instead.</p>}
                   {suggestions.map((product) => (
                     <Link className="search-suggestion" to={`/laptops/${product.id}`} key={product.id} onClick={() => setSearchOpen(false)}>
                       {product.images?.[0]?.url ? <img src={product.images[0].url} alt="" /> : <div className="search-suggestion__placeholder">Z</div>}
-                      <span><strong>{product.title}</strong><small>{product.brand} · {product.model}</small></span>
+                      <span><strong className="typography-strong">{product.title}</strong><small className="typography-small">{product.brand} · {product.model}</small></span>
                       <b>{formatPrice(product.price, product.currency)}</b>
                     </Link>
                   ))}
-                  <button className="search-all" type="button" onClick={() => submitSearch()}>View all results for “{term.trim()}”</button>
+                  <button className="search-all typography-button" type="button" onClick={() => submitSearch()}>View all results for “{term.trim()}”</button>
                 </div>
               )}
             </div>
-            <button className="icon-button header-action" type="button" aria-label={`Wishlist, ${wishlist.length} saved`} onClick={() => openPrivatePage("/saved")}>
+            <button className="icon-button header-action typography-button" type="button" aria-label={`Wishlist, ${wishlist.length} saved`} onClick={() => openPrivatePage("/saved")}>
               <Heart size={20} /><span className="header-action__label">Saved</span>{wishlist.length > 0 && <i>{wishlist.length}</i>}
             </button>
-            <button className="icon-button header-action" type="button" aria-label={`Shopping cart, ${itemCount} items`} onClick={() => navigate("/cart")}>
+            <button className="icon-button header-action typography-button" type="button" aria-label={`Shopping cart, ${itemCount} items`} onClick={() => navigate("/cart")}>
               <ShoppingBag size={20} /><span className="header-action__label">Bag</span>{itemCount > 0 && <i>{itemCount}</i>}
             </button>
-            <button className="icon-button header-action account-action" type="button" aria-label={user ? "Your account" : "Sign in"} onClick={() => openPrivatePage("/account")}>
+            <button className="icon-button header-action account-action typography-button" type="button" aria-label={user ? "Your account" : "Sign in"} onClick={() => openPrivatePage("/account")}>
               <UserRound size={19} /><span className="header-action__label">{user?.firstName || "Account"}</span>
             </button>
           </div>

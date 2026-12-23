@@ -37,6 +37,10 @@ async function listCategories(req, res) {
   return res.json({ categories: await catalogService.listCategories() });
 }
 
+async function listAdminCategories(req, res) {
+  return res.json({ categories: await catalogService.listAdminCategories() });
+}
+
 async function getSuggestions(req, res) {
   const suggestions = await catalogService.getSuggestions(req.validated.query.q);
   return res.json({ suggestions });
@@ -89,6 +93,7 @@ export {
   getAdminProduct,
   createAdminProduct,
   listCategories,
+  listAdminCategories,
   getSuggestions,
   getFilterOptions,
   createCategory,

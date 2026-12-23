@@ -53,8 +53,8 @@ itself as ready while the database is unreachable.
 
 Set `DATABASE_URL` and a random `JWT_SECRET` (at least 32 characters) in
 `backend/.env`. Set the AWS values for image uploads and PhonePe credentials for
-new online payments. Existing Razorpay orders continue to use their saved Razorpay
-configuration. Optionally set `PORT` (defaults to `3001`) and `CORS_ORIGIN`
+new online payments. Legacy payment rows remain visible in order history, but
+the former Razorpay checkout integration is removed. Optionally set `PORT` (defaults to `3001`) and `CORS_ORIGIN`
 (comma-separated frontend origins; defaults to `http://localhost:5173`). Start
 the API from this directory with:
 
@@ -109,9 +109,9 @@ register and login. New accounts are customers; promote trusted staff to the
 | GET/POST | `/api/laptops/:laptopId/reviews` | Public/Customer | List published reviews or submit a verified-purchase review |
 | POST | `/api/orders/coupons/validate` | Customer | Preview an eligible coupon against the current cart |
 | POST | `/api/orders/checkout` | Customer | Create order from cart, addresses, and optional coupon code |
-| POST | `/api/orders/:id/payments/session` | Customer | Create or reuse a Razorpay order for an owned order |
-| POST | `/api/orders/:id/payments/verify` | Customer | Verify checkout signature and confirm payment with Razorpay |
-| POST | `/api/webhooks/razorpay` | Razorpay | Process signed payment-authorized/captured/failed webhooks |
+| POST | `/api/orders/:id/payments/session` | Customer | Create or reuse an owned PhonePe hosted checkout session |
+| POST | `/api/orders/:id/payments/status` | Customer | Reconcile an owned PhonePe order directly with PhonePe after checkout return |
+| POST | `/api/webhooks/phonepe` | PhonePe | Validate and process signed PhonePe callbacks idempotently |
 | GET | `/api/orders` | Customer/Admin | List own orders or all orders for admins |
 | GET | `/api/orders/:id` | Customer/Admin | View an order (customers can only view their own) |
 | POST | `/api/orders/:id/cancel` | Customer | Cancel an eligible unpaid order |
@@ -127,26 +127,46 @@ applies eligible coupon discounts in the same transaction, and snapshots the
 products and addresses into the order. Inventory changes are recorded in an
 auditable movement ledger. Customers can review products only after a delivered
 purchase; submitted reviews stay pending until admin moderation. Shipping and taxes are currently zero because no rates/tax rules are configured.
-Razorpay checkout requires `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and
-`RAZORPAY_WEBHOOK_SECRET`; configure the webhook URL as
-`https://your-api.example.com/api/webhooks/razorpay` and subscribe to
-`payment.authorized`, `payment.captured`, and `payment.failed`. Online orders reserve stock for 15 minutes. Expired unpaid orders are cancelled
-by the API worker and their stock and coupon redemption are released. A late
-Razorpay capture on a cancelled order, or a duplicate captured attempt, is
-recorded and flagged as requiring a refund; provider-backed refunds are not
-automated. The checkout
-verification endpoint also validates the signature and fetches payment status
-from Razorpay before changing the order. Razorpay payment statuses cannot be
-changed through the admin reconciliation endpoint. Never send raw card
-credentials or provider secrets to this API.
+PhonePe Standard Checkout V2 is used for online orders and requires
+`PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION`, and
+`PHONEPE_ENV`; configure `FRONTEND_URL` as the canonical storefront origin.
+Set matching `PHONEPE_WEBHOOK_USERNAME` and `PHONEPE_WEBHOOK_PASSWORD` for a
+SHA-256-authenticated PhonePe webhook at
+`https://your-api.example.com/api/webhooks/phonepe`. New online orders require
+INR and a total amount of at least ₹1.00. Online orders
+reserve stock for 15 minutes. Expired unpaid orders are cancelled by the API
+worker and their stock and coupon redemption are released. Late captures on a
+cancelled order or duplicate captured attempts are recorded and flagged for
+refund review; provider-backed refunds are not automated. PhonePe payment
+statuses cannot be changed through admin reconciliation. Never send
+raw card credentials or provider secrets to this API.
 
-For Razorpay payments, create the order through `/api/orders/checkout`, then
-request `/api/orders/:id/payments/session` and use the returned public `keyId`,
-`razorpayOrderId`, amount, and currency with Razorpay Checkout. Post its
-`razorpay_order_id`, `razorpay_payment_id`, and `razorpay_signature` back to
-`/api/orders/:id/payments/verify`. Webhooks are also signature-verified using
-the unparsed request body. Configure HTTPS and keep the key secret and webhook
-secret private.
+For PhonePe, create the order through `/api/orders/checkout`, then request
+`/api/orders/:id/payments/session`; the authenticated API returns a hosted
+`redirectUrl` and the storefront redirects the customer to PhonePe. PhonePe
+returns the customer to the configured order page, which calls
+`/api/orders/:id/payments/status` to retrieve authoritative status. The
+`/api/webhooks/phonepe` listener validates callback authentication with the
+official SDK against the raw JSON body, then records callback fingerprints in
+PostgreSQL in the same transaction as payment updates, and payment transitions
+are recorded in an append-only status history. Merchant order IDs are unique,
+payment amounts are stored in paise, and payment initiation is serialized by a
+PostgreSQL row lock and initiation claim. A browser redirect only triggers server-side status
+reconciliation; it never marks an order paid by itself. Keep all provider secrets
+private and configure webhook endpoints over HTTPS.
+
+The payment transition rules allow pending payments to move to processing,
+successful, failed, or cancelled; processing payments can move to a terminal
+result. Failed or cancelled attempts can only move to success after an
+authoritative late capture, which is flagged for refund review. Successful
+payments never move back to a non-success state. The existing order expiry
+worker cancels expired unpaid orders and releases reserved inventory.
+
+Run `npm test` in `backend` for mocked PhonePe service tests; they require no
+live credentials or database. For dashboard UAT, separately cover successful,
+failed, cancelled, and pending flows; customer cancellation; duplicate callback
+and session requests; invalid/foreign order IDs; amount mismatch; and provider
+timeouts. Reconcile the order and payment records before go-live.
 
 ### Product image storage
 
@@ -190,8 +210,9 @@ does not send confirmation emails. Customers should not include payment-card
 details or other highly sensitive information in inquiry messages.
 
 The inventory/reviews/coupons additions are in the
-`20261022131500_inventory_movement_audit` migration; Razorpay order tracking
-adds `20261022141100_razorpay_payment_orders`, and online order expiry adds
+`20261022131500_inventory_movement_audit` migration; the generic provider order
+reference was added by `20261022141100_razorpay_payment_orders` and is retained
+for historical payment records. Online order expiry adds
 `20261022142200_expire_unpaid_orders`. Customer inquiries add
 `20261022143000_support_inquiries`. Apply pending migrations with
 `npm run db:deploy` in a configured deployment environment before using the
@@ -213,12 +234,22 @@ Configure the following backend environment variables from the PhonePe Business 
 
 Configure the PhonePe webhook URL as `https://<your-api-host>/api/webhooks/phonepe`, subscribe to `checkout.order.completed` and `checkout.order.failed`, and use the same webhook username/password as the server environment. Do not expose the API directly without HTTPS.
 
-The PhonePe integration uses hosted checkout, backend OAuth token caching, server-generated merchant order IDs, order ownership and amount checks, signed-in status reconciliation after browser redirects, raw-body webhook authentication, and idempotent payment updates. Orders must use INR and be at least ₹1.00. Older Razorpay orders continue to use their existing payment flow.
+The PhonePe integration uses the official Node SDK for Standard Checkout V2 initiation, order status verification, and callback validation. The service enforces order ownership, backend-derived amounts, INR/paise precision, valid state transitions, and persisted duplicate-event handling. Historical Razorpay payment rows remain readable but have no active checkout, verification, or webhook endpoint.
 
-Apply the new database column before deploying the backend:
+Apply the payment audit migration before deploying the backend:
 
 ```sh
 npm run db:deploy
 ```
 
 Complete PhonePe's sandbox UAT for successful, failed, cancelled, pending, duplicate callback, and return-to-store flows before changing `PHONEPE_ENV` to `PRODUCTION`. PhonePe requires UAT sign-off before live production credentials are enabled.
+
+The `20261217120000_phonepe_payment_audit` migration adds paise amounts, payment
+status history, and a durable webhook event ledger. Deploy it with `npm run db:deploy` before rolling
+out the backend. Sandbox and production use separate credentials and PhonePe
+environments. Never put `PHONEPE_CLIENT_SECRET` or webhook credentials in
+frontend variables. Configure completed and failed checkout order events in the
+PhonePe merchant dashboard.
+# Password reset email configuration
+
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the backend environment to enable email password reset codes. Codes expire after 10 minutes, allow up to five verification attempts, and are invalidated after use. Set `SMTP_SECURE=true` for implicit TLS (commonly port 465); use `false` for STARTTLS (commonly port 587).

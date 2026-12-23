@@ -45,9 +45,9 @@ export default function Spotlight({ product, status, error, onRetry }) {
   if (error || !product) {
     return (
       <section className="spotlight spotlight--empty">
-        <p>{error || "No spotlight deal right now."}</p>
+        <p className="typography-body">{error || "No spotlight deal right now."}</p>
         {onRetry && (
-          <button className="button button--outline" type="button" onClick={onRetry}>
+          <button className="button button--outline typography-button" type="button" onClick={onRetry}>
             Try again
           </button>
         )}
@@ -67,15 +67,15 @@ export default function Spotlight({ product, status, error, onRetry }) {
       </div>
 
       <div className="spotlight__content">
-        <p className="eyebrow"><span />FEATURED WORKHORSE</p>
-        <h2 id="spotlight-title">{product.title}</h2>
-        <p className="spotlight__summary">{product.summary || product.description}</p>
+        <p className="eyebrow typography-body"><span />FEATURED WORKHORSE</p>
+        <h2 id="spotlight-title" className="typography-h2">{product.title}</h2>
+        <p className="spotlight__summary typography-body">{product.summary || product.description}</p>
 
         <div className="spotlight__specs">
-          <div><span>PROCESSOR</span><strong>{product.processor}</strong></div>
-          <div><span>MEMORY</span><strong>{product.ramGB} GB RAM</strong></div>
-          <div><span>STORAGE</span><strong>{product.storageGB} GB {product.storageType}</strong></div>
-          <div><span>CONDITION</span><strong>{gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade}</strong></div>
+          <div><span>PROCESSOR</span><strong className="typography-strong">{product.processor}</strong></div>
+          <div><span>MEMORY</span><strong className="typography-strong">{product.ramGB} GB RAM</strong></div>
+          <div><span>STORAGE</span><strong className="typography-strong">{product.storageGB} GB {product.storageType}</strong></div>
+          <div><span>CONDITION</span><strong className="typography-strong">{gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade}</strong></div>
         </div>
 
         <div className="spotlight__trust">
@@ -93,11 +93,11 @@ export default function Spotlight({ product, status, error, onRetry }) {
           {discount > 0 && <span className="spotlight__discount">Save {discount}%</span>}
         </div>
 
-        {cartError && <p className="spotlight__error">{cartError}</p>}
+        {cartError && <p className="spotlight__error typography-body">{cartError}</p>}
 
         <div className="spotlight__actions">
           <button
-            className="button button--primary"
+            className="button button--primary typography-button"
             type="button"
             disabled={isAdding || product.stockQuantity < 1}
             onClick={addToCart}

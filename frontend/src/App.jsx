@@ -4,7 +4,6 @@ import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { fetchCurrentUser } from "./features/auth/state/authSlice";
 import { fetchCart, fetchWishlist, resetCustomerCommerce } from "./features/cart/state/cartSlice";
 import { clearCustomerData } from "./features/checkout/state/checkoutSlice";
-import "./App.css";
 import Footer from "./shared/components/Footer";
 import Header from "./shared/components/Header";
 import HomePage from "./features/catalog/page/HomePage";
@@ -12,7 +11,10 @@ import ProductsPage from "./features/catalog/page/ProductsPage";
 import BestSellersPage from "./features/catalog/page/BestSellersPage";
 import TrendingPage from "./features/catalog/page/TrendingPage";
 import ProductDetailPage from "./features/catalog/page/ProductDetailPage";
+import RefurbishedPolicyPage from "./features/catalog/page/RefurbishedPolicyPage";
+import ContactPage from "./features/catalog/page/ContactPage";
 import AuthPage from "./features/auth/page/AuthPage";
+import ForgotPasswordPage from "./features/auth/page/ForgotPasswordPage";
 import CartPage from "./features/cart/page/CartPage";
 import SavedPage from "./features/cart/page/SavedPage";
 import CheckoutPage from "./features/checkout/page/CheckoutPage";
@@ -33,7 +35,7 @@ function RequireAuthentication({ children }) {
   const location = useLocation();
   const status = useAppSelector((state) => state.auth.status);
   if (status === "checking" || status === "authenticating") {
-    return <main className="account-shell"><div className="state-card"><h3>Checking your account…</h3></div></main>;
+    return <main className="account-shell layout-main"><div className="state-card"><h3 className="typography-h3">Checking your account…</h3></div></main>;
   }
   if (status !== "authenticated") {
     return <Navigate to="/login" replace state={{ from: location }} />;
@@ -45,13 +47,13 @@ function RequireAdmin({ children }) {
   const location = useLocation();
   const { status, user } = useAppSelector((state) => state.auth);
   if (status === "checking" || status === "authenticating") {
-    return <main className="account-shell"><div className="state-card"><h3>Checking administrator access…</h3></div></main>;
+    return <main className="account-shell layout-main"><div className="state-card"><h3 className="typography-h3">Checking administrator access…</h3></div></main>;
   }
   if (status !== "authenticated") {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   if (user?.role !== "ADMIN" || user?.status !== "ACTIVE") {
-    return <main className="account-shell"><div className="state-card state-card--error"><h1>Administrator access required.</h1><p>This account does not have permission to open the store admin panel.</p><a className="button button--outline" href="/">Return to the storefront</a></div></main>;
+    return <main className="account-shell layout-main"><div className="state-card state-card--error"><h1 className="typography-h1">Administrator access required.</h1><p className="typography-body">This account does not have permission to open the store admin panel.</p><a className="button button--outline" href="/">Return to the storefront</a></div></main>;
   }
   return children;
 }
@@ -87,9 +89,9 @@ function AuthenticationBootstrap() {
 
 function NotFound() {
   return (
-    <main className="not-found">
-      <p className="eyebrow">NOT FOUND</p>
-      <h1>This page took a wrong turn.</h1>
+    <main className="not-found layout-main">
+      <p className="eyebrow typography-body">NOT FOUND</p>
+      <h1 className="typography-h1">This page took a wrong turn.</h1>
       <a className="button button--primary" href="/">Back to Zohntronics</a>
     </main>
   );
@@ -108,13 +110,16 @@ export default function App() {
         <Route path="/best-sellers" element={<BestSellersPage />} />
         <Route path="/trending" element={<TrendingPage />} />
         <Route path="/laptops/:id" element={<ProductDetailPage />} />
+        <Route path="/policies/refurbished-products" element={<RefurbishedPolicyPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/saved" element={<RequireAuthentication><SavedPage /></RequireAuthentication>} />
-        <Route path="/checkout" element={<RequireAuthentication><CheckoutPage /></RequireAuthentication>} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/account" element={<RequireAuthentication><AccountPage /></RequireAuthentication>} />
-        <Route path="/orders/:id" element={<RequireAuthentication><OrderPage /></RequireAuthentication>} />
+        <Route path="/orders/:id" element={<OrderPage />} />
         <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
           <Route index element={<AdminDashboard />} />
           <Route path="products" element={<AdminProducts />} />

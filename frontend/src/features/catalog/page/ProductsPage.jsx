@@ -1,13 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Search,
-} from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import {
   clearCatalogQuery,
@@ -16,7 +8,8 @@ import {
   setCatalogPage,
   setCatalogQuery,
 } from "../state/catalogSlice";
-import { BestSellerCard } from "../components/BestSellers";
+import ProductCollection from "../components/ProductCollection";
+import RankedProductsFilters from "../components/RankedProductsFilters";
 
 const gradeLabels = {
   LIKE_NEW: "Like new",
@@ -25,59 +18,20 @@ const gradeLabels = {
   FAIR: "Fair",
 };
 
-const initialOpenSections = {
-  availability: true,
-  popularity: false,
-  brand: true,
-  ram: false,
-  storage: false,
-  processor: false,
-  categories: false,
-  condition: false,
-  price: true,
-};
+const productFilterFields = [
+  ["availability", "Availability"],
+  ["popularity", "Popularity"],
+  ["brand", "Brand"],
+  ["ramGB", "RAM"],
+  ["storageGB", "Storage"],
+  ["processor", "Processor"],
+  ["grade", "Condition"],
+  ["category", "Category"],
+  ["price", "Price Range"],
+];
 
 function parseList(value = "") {
   return value ? value.split(",").filter(Boolean) : [];
-}
-
-function FilterGroup({ id, title, open, onToggle, children }) {
-  return (
-    <section className="product-filter-group">
-      <button
-        className="product-filter-group__toggle"
-        type="button"
-        aria-expanded={open}
-        aria-controls={`filter-content-${id}`}
-        onClick={onToggle}
-      >
-        <span>{title}</span>
-        {open ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-      </button>
-      {open && <div className="product-filter-group__content" id={`filter-content-${id}`}>{children}</div>}
-    </section>
-  );
-}
-
-function CheckboxOptions({ name, options, selected, onToggle }) {
-  return (
-    <div className="product-filter-options">
-      {options.map((option) => {
-        const value = String(option.value);
-        return (
-          <label className="product-filter-option" key={value}>
-            <input
-              type="checkbox"
-              checked={selected.includes(value)}
-              onChange={() => onToggle(name, value)}
-            />
-            <span>{option.label}</span>
-            {option.count !== undefined && <small>{option.count}</small>}
-          </label>
-        );
-      })}
-    </div>
-  );
 }
 
 export default function ProductsPage() {
@@ -106,8 +60,6 @@ export default function ProductsPage() {
     maxPrice: query.maxPrice ?? "",
     sort: query.sort || "newest",
   }));
-  const [brandSearch, setBrandSearch] = useState("");
-  const [openSections, setOpenSections] = useState(initialOpenSections);
 
   useEffect(() => {
     const urlQuery = {};
@@ -136,15 +88,6 @@ export default function ProductsPage() {
       sort: query.sort || "newest",
     });
 
-    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
-      setOpenSections((prev) => ({ ...prev, price: true }));
-    }
-    if (query.categories || query.category) {
-      setOpenSections((prev) => ({ ...prev, categories: true }));
-    }
-    if (query.brands || query.brand) {
-      setOpenSections((prev) => ({ ...prev, brand: true }));
-    }
   }, [query]);
 
   useEffect(() => {
@@ -159,32 +102,7 @@ export default function ProductsPage() {
     return () => controller.abort();
   }, [dispatch, query]);
 
-  const selectedCount = draft.brands.length + draft.ramGB.length + draft.storageGB.length +
-    draft.processors.length + draft.categories.length + draft.grades.length +
-    draft.popularity.length +
-    Number(draft.inStock) + Number(draft.minPrice !== "") + Number(draft.maxPrice !== "");
-  const visibleBrands = useMemo(
-    () => filters?.brands.filter(({ name }) => name.toLowerCase().includes(brandSearch.trim().toLowerCase())) || [],
-    [brandSearch, filters],
-  );
-  const maxAvailablePrice = Number(filters?.price?.max || 0);
-  const minAvailablePrice = Number(filters?.price?.min || 0);
-
-  function toggleSection(section) {
-    setOpenSections((current) => ({ ...current, [section]: !current[section] }));
-  }
-
-  function toggleOption(group, value) {
-    setDraft((current) => ({
-      ...current,
-      [group]: current[group].includes(value)
-        ? current[group].filter((item) => item !== value)
-        : [...current[group], value],
-    }));
-  }
-
-  function applyFilters(event) {
-    event.preventDefault();
+  function applyFilters() {
     dispatch(setCatalogQuery({
       brands: draft.brands.join(","),
       popularity: draft.popularity.join(","),
@@ -214,233 +132,100 @@ export default function ProductsPage() {
       maxPrice: "",
       sort: "newest",
     });
-    setBrandSearch("");
     dispatch(clearCatalogQuery());
   }
 
-  function setPricePreset(maxPrice) {
-    setDraft((current) => ({ ...current, maxPrice: String(maxPrice) }));
-  }
-
   return (
-    <main className="products-page">
-      <Link className="best-sellers-page__back" to="/">
-        <ArrowLeft size={16} /> Back to home
-      </Link>
-      <header className="best-sellers-page__heading">
-        <p className="eyebrow"><span />THE COMPLETE COLLECTION</p>
-        <h1>All <em>Products</em></h1>
-        <p>Browse our available refurbished laptops and find the right fit.</p>
-        {pagination && <span>{pagination.total} {pagination.total === 1 ? "laptop" : "laptops"}</span>}
-      </header>
-
-      <div className="products-page__layout">
-        <aside className="products-filter-sidebar">
-          <div className="products-filter-sidebar__heading">
-            <strong>Filters</strong>
-            {selectedCount > 0 && <button type="button" onClick={resetFilters}>Clear all</button>}
-          </div>
-          {filtersError && <p className="filter-error" role="status">{filtersError}</p>}
-          <form onSubmit={applyFilters}>
-            <FilterGroup
-              id="availability"
-              title="Availability"
-              open={openSections.availability}
-              onToggle={() => toggleSection("availability")}
-            >
-              <label className="product-filter-option">
-                <input
-                  type="checkbox"
-                  checked={draft.inStock}
-                  onChange={(event) => setDraft((current) => ({ ...current, inStock: event.target.checked }))}
-                />
-                <span>In stock</span>
-              </label>
-            </FilterGroup>
-
-            <FilterGroup
-              id="popularity"
-              title="Popularity"
-              open={openSections.popularity}
-              onToggle={() => toggleSection("popularity")}
-            >
-              <CheckboxOptions
-                name="popularity"
-                options={[
-                  { value: "best-seller", label: "Best Seller" },
-                  { value: "trending", label: "Trending" },
-                ]}
-                selected={draft.popularity}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="brand" title="Brand" open={openSections.brand} onToggle={() => toggleSection("brand")}>
-              <label className="product-filter-search">
-                <Search size={16} />
-                <input
-                  type="search"
-                  placeholder="Search brand..."
-                  value={brandSearch}
-                  onChange={(event) => setBrandSearch(event.target.value)}
-                />
-              </label>
-              <CheckboxOptions
-                name="brands"
-                options={visibleBrands.map((brand) => ({ value: brand.name, label: brand.name, count: brand.count }))}
-                selected={draft.brands}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="ram" title="RAM" open={openSections.ram} onToggle={() => toggleSection("ram")}>
-              <CheckboxOptions
-                name="ramGB"
-                options={(filters?.ram || []).map((option) => ({ value: option.value, label: `${option.value} GB`, count: option.count }))}
-                selected={draft.ramGB}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="storage" title="Storage" open={openSections.storage} onToggle={() => toggleSection("storage")}>
-              <CheckboxOptions
-                name="storageGB"
-                options={(filters?.storage || []).map((option) => ({ value: option.value, label: `${option.value} GB`, count: option.count }))}
-                selected={draft.storageGB}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="processor" title="Processor" open={openSections.processor} onToggle={() => toggleSection("processor")}>
-              <CheckboxOptions
-                name="processors"
-                options={(filters?.processors || []).map((option) => ({ value: option.value, label: option.value, count: option.count }))}
-                selected={draft.processors}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="categories" title="Categories" open={openSections.categories} onToggle={() => toggleSection("categories")}>
-              <CheckboxOptions
-                name="categories"
-                options={(filters?.categories || []).map((category) => ({ value: category.slug, label: category.name, count: category.count }))}
-                selected={draft.categories}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="condition" title="Condition" open={openSections.condition} onToggle={() => toggleSection("condition")}>
-              <CheckboxOptions
-                name="grades"
-                options={(filters?.grades || []).map((grade) => ({ value: grade.value, label: gradeLabels[grade.value] || grade.value, count: grade.count }))}
-                selected={draft.grades}
-                onToggle={toggleOption}
-              />
-            </FilterGroup>
-
-            <FilterGroup id="price" title="Price Range" open={openSections.price} onToggle={() => toggleSection("price")}>
-              <div className="price-filter-chart" aria-hidden="true">
-                {[28, 44, 58, 72, 49, 60, 83, 66, 33, 23, 14, 8].map((height, index) => (
-                  <span key={index} style={{ height: `${height}%` }} />
-                ))}
-              </div>
-              <div className="price-filter-bounds">
-                <span>{minAvailablePrice.toLocaleString()}</span>
-                <span>{maxAvailablePrice.toLocaleString()}</span>
-              </div>
-              <div className="price-filter-presets">
-                {[20000, 30000, 50000].map((price) => (
-                  <button key={price} type="button" onClick={() => setPricePreset(price)}>
-                    Under {price / 1000}K
-                  </button>
-                ))}
-              </div>
-              <div className="product-price-inputs">
-                <label>
-                  <span className="sr-only">Minimum price</span>
-                  <input
-                    min="0"
-                    type="number"
-                    placeholder={String(minAvailablePrice)}
-                    value={draft.minPrice}
-                    onChange={(event) => setDraft((current) => ({ ...current, minPrice: event.target.value }))}
-                  />
-                </label>
-                <span>–</span>
-                <label>
-                  <span className="sr-only">Maximum price</span>
-                  <input
-                    min="0"
-                    type="number"
-                    placeholder={String(maxAvailablePrice)}
-                    value={draft.maxPrice}
-                    onChange={(event) => setDraft((current) => ({ ...current, maxPrice: event.target.value }))}
-                  />
-                </label>
-              </div>
-            </FilterGroup>
-
-            <button className="button button--primary button--full products-filter-apply" type="submit">
-              Apply filters
-            </button>
-          </form>
-        </aside>
-
-        <section className="catalog-results products-page__results" aria-label="Filtered laptops">
-          <div className="catalog-toolbar">
-            <span>{query.search ? `Results for “${query.search}”` : "All refurbished laptops"}</span>
-            <label>
-              <span className="sr-only">Sort laptops</span>
-              <select value={draft.sort} onChange={(event) => {
-                const sort = event.target.value;
-                setDraft((current) => ({ ...current, sort }));
-                dispatch(setCatalogQuery({ sort }));
-              }}>
-                <option value="newest">Sort: newest</option>
-                <option value="price_asc">Sort: price low to high</option>
-                <option value="price_desc">Sort: price high to low</option>
-              </select>
-            </label>
-          </div>
-          {productsError ? (
-            <div className="state-card state-card--error" role="alert">
-              <h2>We couldn’t load the collection.</h2>
-              <p>{productsError}</p>
-              <button className="button button--outline" type="button" onClick={() => dispatch(fetchProducts({ ...query, pageSize: 12 }))}>Try again</button>
-            </div>
-          ) : productsStatus === "loading" || filtersStatus === "loading" && !filters ? (
-            <div className="best-sellers__grid products-page__grid" aria-label="Loading products">
-              {Array.from({ length: 8 }, (_, index) => <div className="best-seller-skeleton" key={index} />)}
-            </div>
-          ) : products.length ? (
-            <>
-              <div className="best-sellers__grid products-page__grid">
-                {products.map((product) => (
-                  <BestSellerCard
-                    key={product.id}
-                    product={product}
-                    fallback
-                    fallbackLabel={product.featured ? "Featured pick" : "Available now"}
-                  />
-                ))}
-              </div>
-              {pagination?.pages > 1 && (
-                <nav className="pagination" aria-label="Catalog pages">
-                  <button type="button" disabled={pagination.page <= 1} onClick={() => dispatch(setCatalogPage(pagination.page - 1))}><ChevronLeft size={18} /> Previous</button>
-                  <span>Page <strong>{pagination.page}</strong> of {pagination.pages}</span>
-                  <button type="button" disabled={pagination.page >= pagination.pages} onClick={() => dispatch(setCatalogPage(pagination.page + 1))}>Next <ChevronRight size={18} /></button>
-                </nav>
-              )}
-            </>
-          ) : (
-            <div className="state-card">
-              <h2>No laptops match just yet.</h2>
-              <p>Try broadening your search or adjusting your filters.</p>
-              <button className="button button--outline" type="button" onClick={resetFilters}>Clear filters</button>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+    <ProductCollection
+      variant="all-products"
+      page
+      pageClassName="products-page"
+      products={products}
+      status={
+        productsStatus === "loading" || (filtersStatus === "loading" && !filters)
+          ? "loading"
+          : productsStatus
+      }
+      error={productsError}
+      count={pagination?.total}
+      onRetry={() => dispatch(fetchProducts({ ...query, pageSize: 12 }))}
+      renderContent={(collectionProducts) => (
+        <RankedProductsFilters
+          products={collectionProducts}
+          fallback
+          metricLabel="sold"
+          fallbackLabel="Available now"
+          externalSelected={{
+            availability: draft.inStock ? ["in-stock"] : [],
+            popularity: draft.popularity,
+            brand: draft.brands,
+            ramGB: draft.ramGB,
+            storageGB: draft.storageGB,
+            processor: draft.processors,
+            grade: draft.grades,
+            category: draft.categories,
+          }}
+          externalOptions={{
+            availability: [{ value: "in-stock", label: "In stock" }],
+            popularity: [
+              { value: "best-seller", label: "Best Seller" },
+              { value: "trending", label: "Trending" },
+            ],
+            brand: (filters?.brands || []).map(({ name, count }) => ({ value: name, label: name, count })),
+            ramGB: (filters?.ram || []).map(({ value, count }) => ({ value: String(value), label: `${value} GB`, count })),
+            storageGB: (filters?.storage || []).map(({ value, count }) => ({ value: String(value), label: `${value} GB`, count })),
+            processor: (filters?.processors || []).map(({ value, count }) => ({ value, label: value, count })),
+            grade: (filters?.grades || []).map(({ value, count }) => ({ value, label: gradeLabels[value] || value, count })),
+            category: (filters?.categories || []).map(({ slug, name, count }) => ({ value: slug, label: name, count })),
+          }}
+          externalSort={draft.sort}
+          externalCount={collectionProducts.length}
+          externalTotal={pagination?.total}
+          onExternalToggle={(field, value) => {
+            if (field === "availability") {
+              setDraft((current) => ({ ...current, inStock: value === "in-stock" }));
+              return;
+            }
+            const draftField = {
+              popularity: "popularity",
+              brand: "brands",
+              ramGB: "ramGB",
+              storageGB: "storageGB",
+              processor: "processors",
+              grade: "grades",
+              category: "categories",
+            }[field];
+            setDraft((current) => ({
+              ...current,
+              [draftField]: current[draftField].includes(value)
+                ? current[draftField].filter((item) => item !== value)
+                : [...current[draftField], value],
+            }));
+          }}
+          onExternalClear={resetFilters}
+          onExternalSort={(sort) => {
+            setDraft((current) => ({ ...current, sort }));
+            dispatch(setCatalogQuery({ sort }));
+          }}
+          onApply={applyFilters}
+          priceRange={{ min: draft.minPrice, max: draft.maxPrice }}
+          onPriceChange={(field, value) =>
+            setDraft((current) => ({
+              ...current,
+              [field === "min" ? "minPrice" : "maxPrice"]: value,
+            }))
+          }
+          filterFields={productFilterFields}
+          sortOptions={[
+            ["newest", "Sort: newest"],
+            ["price_asc", "Sort: price low to high"],
+            ["price_desc", "Sort: price high to low"],
+          ]}
+          pagination={pagination}
+          onPageChange={(page) => dispatch(setCatalogPage(page))}
+          filterError={filtersError}
+        />
+      )}
+    />
   );
 }

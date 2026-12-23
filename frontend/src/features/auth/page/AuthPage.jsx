@@ -41,39 +41,41 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="account-shell">
+    <main className="account-shell layout-main">
       <section className="auth-card">
         <Link className="auth-back" to="/"><ArrowLeft size={15} /> Back to shopping</Link>
         <div className="auth-card__icon"><LockKeyhole size={22} /></div>
-        <p className="eyebrow">{isRegister ? "CREATE YOUR ACCOUNT" : "WELCOME BACK"}</p>
-        <h1>{isRegister ? "Make it yours." : "Good to see you."}</h1>
-        <p className="auth-card__intro">{isRegister ? "Create an account to save your bag, track orders, and check out with ease." : "Sign in to see your saved laptops, bag, and orders."}</p>
+        <p className="eyebrow typography-body">{isRegister ? "CREATE YOUR ACCOUNT" : "WELCOME BACK"}</p>
+        <h1 className="typography-h1">{isRegister ? "Make it yours." : "Good to see you."}</h1>
+        <p className="auth-card__intro typography-body">{isRegister ? "Create an account to save your bag, track orders, and check out with ease." : "Sign in to see your saved laptops, bag, and orders."}</p>
 
         <form className="form-stack" onSubmit={submit}>
           {isRegister && (
             <div className="form-row">
-              <label><span>First name</span><input name="firstName" autoComplete="given-name" required maxLength={100} value={form.firstName} onChange={setField} /></label>
-              <label><span>Last name</span><input name="lastName" autoComplete="family-name" required maxLength={100} value={form.lastName} onChange={setField} /></label>
+              <label className="typography-label"><span>First name</span><input name="firstName" autoComplete="given-name" required maxLength={100} value={form.firstName} onChange={setField}  className="typography-field"/></label>
+              <label className="typography-label"><span>Last name</span><input name="lastName" autoComplete="family-name" required maxLength={100} value={form.lastName} onChange={setField}  className="typography-field"/></label>
             </div>
           )}
-          <label><span>Email address</span><input name="email" type="email" autoComplete="email" required maxLength={254} value={form.email} onChange={setField} /></label>
-          {isRegister && <label><span>Phone <small>(optional)</small></span><input name="phone" type="tel" autoComplete="tel" maxLength={30} value={form.phone} onChange={setField} /></label>}
-          <label><span>Password</span><input name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={isRegister ? 8 : 1} maxLength={72} required value={form.password} onChange={setField} /></label>
-          {auth.error && <p className="form-error" role="alert">{auth.error}</p>}
-          <button className="button button--primary button--full auth-submit" type="submit" disabled={auth.status === "authenticating"}>
+          <label className="typography-label"><span>Email address</span><input name="email" type="email" autoComplete="email" required maxLength={254} value={form.email} onChange={setField}  className="typography-field"/></label>
+          {isRegister && <label className="typography-label"><span>Phone <small className="typography-small">(optional)</small></span><input name="phone" type="tel" autoComplete="tel" maxLength={30} value={form.phone} onChange={setField}  className="typography-field"/></label>}
+          <label className="typography-label"><span>Password</span><input name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={isRegister ? 8 : 1} maxLength={72} required value={form.password} onChange={setField}  className="typography-field"/></label>
+          {!isRegister && <Link className="auth-forgot-password" to="/forgot-password">Forgot password?</Link>}
+          {auth.error && <p className="form-error typography-body" role="alert">{auth.error}</p>}
+          <button className="button button--primary button--full auth-submit typography-button" type="submit" disabled={auth.status === "authenticating"}>
             {auth.status === "authenticating" ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
             {auth.status !== "authenticating" && <ArrowRight size={16} />}
           </button>
         </form>
 
-        <p className="auth-switch">
+        <p className="auth-switch typography-body">
           {isRegister ? "Already have an account?" : "New to Zohntronics?"}
           <button type="button" onClick={() => {
             setIsRegister((current) => !current);
             dispatch(clearAuthError());
             navigate(isRegister ? "/login" : "/register", { replace: true, state: location.state });
-          }}>{isRegister ? "Sign in" : "Create an account"}</button>
+          }} className="typography-button">{isRegister ? "Sign in" : "Create an account"}</button>
         </p>
+        <p className="auth-guest-choice typography-body">Just checking out? <Link to="/checkout">Continue as guest</Link></p>
       </section>
     </main>
   );

@@ -1,57 +1,91 @@
 import * as orderService from "../services/order.service.js";
-import * as razorpayService from "../services/razorpay.service.js";
 import * as phonepeService from "../services/phonepe.service.js";
 
+function safeOrder(order) {
+  if (!order) return order;
+  const { guestAccessTokenHash, guestCheckoutKey, guestCheckoutFingerprint, ...result } = order;
+  return result;
+}
+
+function safeOrderList(result) {
+  return { ...result, items: result.items.map(safeOrder) };
+}
+
 async function checkout(req, res) {
-  const order = await orderService.checkout(req.user, req.validated.body);
+  const order = safeOrder(await orderService.checkout(req.user, req.validated.body));
   return res.status(201).json({
     order,
     message: order.paymentStatus === "SUCCEEDED"
       ? "Order created with no payment due."
-      : order.payments.some((payment) => ["razorpay", "phonepe"].includes(payment.provider))
+      : order.payments.some((payment) => payment.provider === "phonepe")
         ? "Order created. Start payment with the payment session endpoint."
         : "Order created. Cash on delivery was selected.",
   });
 }
 
+async function guestCheckout(req, res) {
+  const result = await orderService.guestCheckout(req.validated.body, req.get("idempotency-key"));
+  return res.status(201).json({ order: safeOrder(result.order), guestAccessToken: result.guestAccessToken });
+}
+
+async function getGuestOrder(req, res) {
+  const order = safeOrder(await orderService.getGuestOrder(req.validated.params.id, req.get("x-guest-order-token")));
+  return res.json({ order });
+}
+
+async function cancelGuestOrder(req, res) {
+  const order = safeOrder(await orderService.cancelGuestOrder(req.validated.params.id, req.get("x-guest-order-token")));
+  return res.json({ order });
+}
+
+async function createGuestPaymentSession(req, res) {
+  const payment = await phonepeService.createGuestPaymentSession(req.validated.params.id, req.get("x-guest-order-token"));
+  return res.status(201).json({ payment });
+}
+
+async function refreshGuestPaymentStatus(req, res) {
+  const payment = await phonepeService.refreshGuestPaymentStatus(req.validated.params.id, req.get("x-guest-order-token"));
+  return res.json({ payment });
+}
+
 async function listOrders(req, res) {
   const isAdmin = req.user.role === "ADMIN";
-  return res.json(await orderService.listOrders(req.user.id, isAdmin, req.validated.query));
+  return res.json(safeOrderList(await orderService.listOrders(req.user.id, isAdmin, req.validated.query)));
 }
 
 async function listAdminOrders(req, res) {
-  return res.json(await orderService.listAdminOrders(req.validated.query));
+  return res.json(safeOrderList(await orderService.listAdminOrders(req.validated.query)));
 }
 
 async function getOrder(req, res) {
-  const order = await orderService.getOrder(
+  const order = safeOrder(await orderService.getOrder(
     req.user.id,
     req.user.role === "ADMIN",
     req.validated.params.id,
-  );
+  ));
   return res.json({ order });
 }
 
 async function cancelOrder(req, res) {
-  const order = await orderService.cancelOrder(req.user.id, req.validated.params.id);
+  const order = safeOrder(await orderService.cancelOrder(req.user.id, req.validated.params.id));
   return res.json({ order });
 }
 
 async function cancelAdminOrder(req, res) {
-  const order = await orderService.cancelOrder(
+  const order = safeOrder(await orderService.cancelOrder(
     req.user.id,
     req.validated.params.id,
     true,
     req.user.id,
-  );
+  ));
   return res.json({ order });
 }
 
 async function updateOrderStatus(req, res) {
-  const order = await orderService.updateOrderStatus(
+  const order = safeOrder(await orderService.updateOrderStatus(
     req.validated.params.id,
     req.validated.body.status,
-  );
+  ));
   return res.json({ order });
 }
 
@@ -80,29 +114,9 @@ async function updateShipment(req, res) {
   return res.json({ shipment });
 }
 
-async function createRazorpayPaymentSession(req, res) {
-  const order = await orderService.getOrder(req.user.id, false, req.validated.params.id);
-  const isPhonePeOrder = order.payments.some((payment) => payment.provider === "phonepe");
-  const service = isPhonePeOrder ? phonepeService : razorpayService;
-  const session = await service.createPaymentSession(req.user.id, req.validated.params.id);
+async function createPaymentSession(req, res) {
+  const session = await phonepeService.createPaymentSession(req.user.id, req.validated.params.id);
   return res.status(201).json({ payment: session });
-}
-
-async function verifyRazorpayPayment(req, res) {
-  const result = await razorpayService.verifyPayment(
-    req.user.id,
-    req.validated.params.id,
-    req.validated.body,
-  );
-  return res.json({ payment: result });
-}
-
-async function handleRazorpayWebhook(req, res) {
-  const result = await razorpayService.handleWebhook(
-    req.body,
-    req.get("x-razorpay-signature"),
-  );
-  return res.json(result);
 }
 
 async function refreshPhonePePaymentStatus(req, res) {
@@ -111,12 +125,21 @@ async function refreshPhonePePaymentStatus(req, res) {
 }
 
 async function handlePhonePeWebhook(req, res) {
-  const result = await phonepeService.handleWebhook(req.body, req.get("authorization"));
+  const result = await phonepeService.handleWebhook(
+    req.body,
+    req.get("authorization"),
+    req.get("x-verify"),
+  );
   return res.json(result);
 }
 
 export {
   checkout,
+  guestCheckout,
+  getGuestOrder,
+  cancelGuestOrder,
+  createGuestPaymentSession,
+  refreshGuestPaymentStatus,
   listOrders,
   listAdminOrders,
   getOrder,
@@ -126,9 +149,7 @@ export {
   updatePaymentStatus,
   createShipment,
   updateShipment,
-  createRazorpayPaymentSession,
-  verifyRazorpayPayment,
-  handleRazorpayWebhook,
+  createPaymentSession,
   refreshPhonePePaymentStatus,
   handlePhonePeWebhook,
 };

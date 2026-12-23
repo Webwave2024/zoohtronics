@@ -28,7 +28,7 @@ export function CompareBar() {
                 {url ? <img src={url} alt={item.title} /> : <span>{item.brand?.[0]}</span>}
                 <button
                   type="button"
-                  className="compare-bar__thumb-remove"
+                  className="compare-bar__thumb-remove typography-button"
                   onClick={() => dispatch(removeCompareItem(item.id))}
                   aria-label={`Remove ${item.title}`}
                 >
@@ -38,7 +38,7 @@ export function CompareBar() {
             );
           })}
           <div className="compare-bar__info">
-            <strong>{compareItems.length} laptop{compareItems.length > 1 ? "s" : ""}</strong>
+            <strong className="typography-strong">{compareItems.length} laptop{compareItems.length > 1 ? "s" : ""}</strong>
             <span>selected to compare</span>
           </div>
         </div>
@@ -46,14 +46,14 @@ export function CompareBar() {
         <div className="compare-bar__actions">
           <button
             type="button"
-            className="button button--primary compare-bar__btn"
+            className="button button--primary compare-bar__btn typography-button"
             onClick={() => dispatch(openCompareModal())}
           >
             Compare Now
           </button>
           <button
             type="button"
-            className="compare-bar__clear"
+            className="compare-bar__clear typography-button"
             onClick={() => dispatch(clearCompareItems())}
           >
             Clear All
@@ -82,7 +82,7 @@ export default function CompareModal() {
   const specRows = [
     { label: "Price", render: (p) => (
       <div>
-        <strong className="compare-table__price">{formatPrice(p.price, p.currency)}</strong>
+        <strong className="compare-table__price typography-strong">{formatPrice(p.price, p.currency)}</strong>
         {p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price) && (
           <del className="compare-table__del">{formatPrice(p.compareAtPrice, p.currency)}</del>
         )}
@@ -118,12 +118,12 @@ export default function CompareModal() {
       >
         <div className="compare-modal__header">
           <div>
-            <h2>Compare Laptops</h2>
-            <p>Side-by-side comparison of your selected refurbished models</p>
+            <h2 className="typography-h2">Compare Laptops</h2>
+            <p className="typography-body">Side-by-side comparison of your selected refurbished models</p>
           </div>
           <button
             type="button"
-            className="compare-modal__close"
+            className="compare-modal__close typography-button"
             onClick={() => dispatch(closeCompareModal())}
             aria-label="Close comparison"
           >
@@ -144,7 +144,7 @@ export default function CompareModal() {
                       <th key={item.id} className="compare-table__product-col">
                         <button
                           type="button"
-                          className="compare-table__remove"
+                          className="compare-table__remove typography-button"
                           onClick={() => dispatch(removeCompareItem(item.id))}
                           title="Remove from comparison"
                         >
@@ -157,14 +157,14 @@ export default function CompareModal() {
                             <div className="compare-table__placeholder">No image</div>
                           )}
                         </div>
-                        <h4 className="compare-table__title">
+                        <h4 className="compare-table__title typography-h4">
                           <Link to={`/laptops/${item.id}`} onClick={() => dispatch(closeCompareModal())}>
                             {item.title}
                           </Link>
                         </h4>
                         <button
                           type="button"
-                          className="button button--primary button--full compare-table__add-btn"
+                          className="button button--primary button--full compare-table__add-btn typography-button"
                           disabled={cartStatus === "loading" || item.stockQuantity < 1}
                           onClick={() => handleAddToCart(item)}
                         >

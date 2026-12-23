@@ -15,6 +15,7 @@ import { BestSellerCard } from "../components/BestSellers";
 import { catalogApi } from "../service/catalogService";
 import { fetchProduct } from "../state/catalogSlice";
 import { formatPrice, gradeLabels } from "../../../shared/format";
+import RefurbishedBadge from "../../../shared/components/RefurbishedBadge";
 
 const laptopSpecs = [
   ["Processor", "processor"],
@@ -23,7 +24,7 @@ const laptopSpecs = [
   ["Storage", "storageGB", " GB"],
   ["Storage type", "storageType"],
   ["Graphics", "graphics"],
-  ["Display", "displaySizeInches", '"'],
+  ["Display", "displaySizeInches", ' inch'],
   ["Resolution", "resolution"],
   ["Operating system", "operatingSystem"],
   ["Battery health", "batteryHealthPct", "%"],
@@ -107,15 +108,15 @@ export default function ProductDetailPage() {
   }, [id, product]);
 
   if (productStatus === "loading" || productStatus === "idle") {
-    return <main className="detail-state"><div className="detail-skeleton" /><div className="detail-skeleton detail-skeleton--copy" /></main>;
+    return <main className="detail-state layout-main"><div className="detail-skeleton" /><div className="detail-skeleton detail-skeleton--copy" /></main>;
   }
 
   if (productStatus === "failed" || !product) {
     return (
-      <main className="detail-state">
+      <main className="detail-state layout-main">
         <div className="state-card">
-          <h1>We couldn’t find that laptop.</h1>
-          <p>{productError || "It may have been sold or removed from the collection."}</p>
+          <h1 className="typography-h1">We couldn’t find that laptop.</h1>
+          <p className="typography-body">{productError || "It may have been sold or removed from the collection."}</p>
           <Link className="button button--primary" to="/">Back to the collection</Link>
         </div>
       </main>
@@ -161,7 +162,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <main className="product-detail">
+    <main className="product-detail layout-main">
       <nav className="breadcrumbs" aria-label="Breadcrumb">
         <Link to="/"><ArrowLeft size={15} /> Shop laptops</Link>
         <ChevronRight size={14} />
@@ -176,7 +177,7 @@ export default function ProductDetailPage() {
             {selectedImage?.url ? (
               <img src={selectedImage.url} alt={selectedImage.altText || product.title} />
             ) : <LaptopFallback />}
-            <span className="product-card__condition">{gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade} condition</span>
+            <span className="product-card__condition"><RefurbishedBadge /></span>
             {product.featured && <span className="product-card__featured">Featured</span>}
           </div>
           {images.length > 1 && (
@@ -191,17 +192,17 @@ export default function ProductDetailPage() {
         </section>
 
         <section className="detail-summary">
-          <p className="product-card__brand">{product.brand} <span>/</span> {product.model}</p>
-          <h1>{product.title}</h1>
-          <div className="detail-condition"><span><Check size={14} /> {gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade} refurbished</span><span>SKU {product.sku}</span></div>
+          <p className="product-card__brand typography-body">{product.brand} <span>/</span> {product.model}</p>
+          <h1 className="typography-h1">{product.title}</h1>
+          <div className="detail-condition"><RefurbishedBadge /><span><Check size={14} /> {gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade} condition</span><span>SKU {product.sku}</span></div>
           <div className="detail-price">
-            <strong>{formatPrice(product.price, product.currency)}</strong>
+            <strong className="typography-strong">{formatPrice(product.price, product.currency)}</strong>
             {product.compareAtPrice && <del>{formatPrice(product.compareAtPrice, product.currency)}</del>}
             {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) && <span>Save {formatPrice(Number(product.compareAtPrice) - Number(product.price), product.currency)}</span>}
           </div>
-          <p className="detail-tax">Price includes 18% GST. Shipping calculated at checkout.</p>
+          <p className="detail-tax typography-body">Price includes 18% GST. Shipping calculated at checkout.</p>
           <div className="detail-actions">
-            <button className="button button--primary" type="button" onClick={handleAddToCart} disabled={commerceLoading || product.stockQuantity < 1}>
+            <button className="button button--primary typography-button" type="button" onClick={handleAddToCart} disabled={commerceLoading || product.stockQuantity < 1}>
               <ShoppingBag size={18} /> {commerceLoading ? "Updating…" : product.stockQuantity < 1 ? "Out of stock" : "Add to bag"}
             </button>
             <button className={`icon-button detail-wishlist${saved ? " is-saved" : ""}`} type="button" aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved} disabled={commerceLoading} onClick={handleWishlist}>
@@ -210,28 +211,28 @@ export default function ProductDetailPage() {
           </div>
           {(commerceMessage || cartError || wishlistError) && <p className={commerceMessage.includes("Could not") || cartError || wishlistError ? "detail-error" : "add-confirmation"} role="status"><Check size={16} /> {commerceMessage || cartError || wishlistError} {commerceMessage && <Link to="/cart">View bag</Link>}</p>}
           <div className="detail-assurances">
-            <div><ShieldCheck size={19} /><span><strong>{product.warrantyMonths} month warranty</strong><small>Included with your laptop</small></span></div>
-            <div><Truck size={19} /><span><strong>Carefully packed</strong><small>Delivery options at checkout</small></span></div>
+            <div><ShieldCheck size={19} /><span><strong className="typography-strong">Warranty: {product.warrantyMonths === 6 ? "6 Months on Battery & Adapter" : `${product.warrantyMonths} months`}</strong><small className="typography-small">Included with your laptop</small></span></div>
+            <div><Truck size={19} /><span><strong className="typography-strong">Carefully packed</strong><small className="typography-small">Delivery options at checkout</small></span></div>
           </div>
           <div className="detail-description">
-            <h2>About this laptop</h2>
-            <p>{product.description}</p>
-            {product.conditionNotes && <p>{product.conditionNotes}</p>}
+            <h2 className="typography-h2">About this laptop</h2>
+            <p className="typography-body">{product.description}</p>
+            {product.conditionNotes && <p className="typography-body">{product.conditionNotes}</p>}
           </div>
         </section>
       </div>
 
       <section className="spec-section">
         <div className="section-heading">
-          <div><p className="eyebrow">THE DETAILS</p><h2>Good to <em>know.</em></h2></div>
+          <div><p className="eyebrow typography-body">THE DETAILS</p><h2 className="typography-h2">Good to <em>know.</em></h2></div>
           <span className="spec-grade"><ShieldCheck size={17} /> {gradeLabels[product.refurbishmentGrade]} condition</span>
         </div>
         <dl className="spec-grid">
           {specs.map(([label, field, suffix = ""]) => <div key={field}><dt>{label}</dt><dd>{product[field]}{suffix}</dd></div>)}
-          <div><dt>RAM type</dt><dd>{product.ramType || "Not specified"}</dd></div>
-          <div><dt>Color</dt><dd>{product.color || "Not specified"}</dd></div>
-          <div><dt>Touchscreen</dt><dd>{product.touchscreen ? "Yes" : "No"}</dd></div>
-          <div><dt>Release year</dt><dd>{product.releaseYear || "Not specified"}</dd></div>
+          {product.ramType && <div><dt>RAM type</dt><dd>{product.ramType}</dd></div>}
+          {product.color && <div><dt>Color</dt><dd>{product.color}</dd></div>}
+          <div><dt>Touchscreen</dt><dd>{product.touchscreen === true ? "Yes" : "No"}</dd></div>
+          {product.releaseYear && <div><dt>Release year</dt><dd>{product.releaseYear}</dd></div>}
         </dl>
       </section>
 
@@ -239,13 +240,13 @@ export default function ProductDetailPage() {
         <section className="best-sellers related-products" aria-labelledby="related-products-title">
           <div className="best-sellers__heading">
             <div>
-              <p className="eyebrow"><span />YOU MAY ALSO LIKE</p>
-              <h2 id="related-products-title">Related <em>laptops</em></h2>
-              <p>More options picked from similar laptops.</p>
+              <p className="eyebrow typography-body"><span />YOU MAY ALSO LIKE</p>
+              <h2 id="related-products-title" className="typography-h2">Related <em>laptops</em></h2>
+              <p className="typography-body">More options picked from similar laptops.</p>
             </div>
           </div>
-          {relatedStatus === "loading" && <p role="status">Finding similar laptops…</p>}
-          {relatedError && <p className="detail-error" role="status">{relatedError}</p>}
+          {relatedStatus === "loading" && <p role="status" className="typography-body">Finding similar laptops…</p>}
+          {relatedError && <p className="detail-error typography-body" role="status">{relatedError}</p>}
           {relatedProducts.length > 0 && (
             <div className="best-sellers__grid">
               {relatedProducts.map((relatedProduct) => (

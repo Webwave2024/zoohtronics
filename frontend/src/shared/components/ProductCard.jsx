@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { addWishlistItem, removeWishlistItem } from "../../features/cart/state/cartSlice";
 import { formatPrice, gradeLabels } from "../format";
+import RefurbishedBadge from "./RefurbishedBadge";
 
 export default function ProductCard({ product }) {
   const dispatch = useAppDispatch();
@@ -25,7 +26,7 @@ export default function ProductCard({ product }) {
   }
 
   return (
-    <article className="product-card">
+    <article className="product-card card-padding">
       <Link className="product-card__image" to={`/laptops/${product.id}`}>
         {image?.url ? (
           <img src={image.url} alt={image.altText || product.title} loading="lazy" />
@@ -34,9 +35,7 @@ export default function ProductCard({ product }) {
             <span />
           </div>
         )}
-        <span className="product-card__condition">
-          {gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade}
-        </span>
+        <span className="product-card__condition"><RefurbishedBadge /></span>
         {product.featured && <span className="product-card__featured">Featured</span>}
       </Link>
       <button
@@ -51,12 +50,13 @@ export default function ProductCard({ product }) {
       </button>
       {wishlistError && <span className="wishlist-action-error" role="status">{wishlistError}</span>}
       <div className="product-card__body">
-        <p className="product-card__brand">{product.brand} <span>/</span> {product.model}</p>
+        <p className="product-card__brand typography-body">{product.brand} <span>/</span> {product.model}</p>
+        <p className="product-card__grade typography-body">{gradeLabels[product.refurbishmentGrade] || product.refurbishmentGrade} condition</p>
         <Link className="product-card__title" to={`/laptops/${product.id}`}>{product.title}</Link>
-        <p className="product-card__specs">{product.processor} <span>·</span> {product.ramGB}GB RAM <span>·</span> {product.storageGB}GB {product.storageType}</p>
+        <p className="product-card__specs typography-body">{product.processor} <span>·</span> {product.ramGB}GB RAM <span>·</span> {product.storageGB}GB {product.storageType}</p>
         <div className="product-card__bottom">
           <div>
-            <strong>{formatPrice(product.price, product.currency)}</strong>
+            <strong className="typography-strong">{formatPrice(product.price, product.currency)}</strong>
             {product.compareAtPrice && <del>{formatPrice(product.compareAtPrice, product.currency)}</del>}
           </div>
           <Link className="product-card__link" to={`/laptops/${product.id}`} aria-label={`View ${product.title}`}>

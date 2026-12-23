@@ -10,8 +10,18 @@ async function login(req, res) {
   return res.json(result);
 }
 
+async function requestPasswordReset(req, res) {
+  const result = await authService.requestPasswordReset(req.validated.body.email);
+  return res.json(result);
+}
+
+async function resetPassword(req, res) {
+  const result = await authService.resetPasswordWithCode(req.validated.body);
+  return res.json(result);
+}
+
 async function me(req, res) {
   return res.json({ user: req.user });
 }
 
-export { register, login, me };
+export { register, login, requestPasswordReset, resetPassword, me };

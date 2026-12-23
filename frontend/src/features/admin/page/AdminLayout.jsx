@@ -40,15 +40,15 @@ export default function AdminLayout() {
           ))}
         </nav>
         <div className="admin-sidebar__bottom">
-          <div className="admin-user"><span>{(user?.firstName || "A").slice(0, 1).toUpperCase()}</span><div><strong>{user?.firstName} {user?.lastName}</strong><small>Administrator</small></div></div>
-          <button type="button" onClick={logout}>Sign out</button>
+          <div className="admin-user"><span>{(user?.firstName || "A").slice(0, 1).toUpperCase()}</span><div><strong className="typography-strong">{user?.firstName} {user?.lastName}</strong><small className="typography-small">Administrator</small></div></div>
+          <button type="button" onClick={logout} className="typography-button">Sign out</button>
         </div>
       </aside>
-      {menuOpen && <button className="admin-backdrop" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+      {menuOpen && <button className="admin-backdrop typography-button" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
       <div className="admin-main">
         <header className="admin-topbar">
-          <button className="admin-menu-button" type="button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-          <div><strong>Zohntronics</strong><span> / Admin workspace</span></div>
+          <button className="admin-menu-button typography-button" type="button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+          <div><strong className="typography-strong">Zohntronics</strong><span> / Admin workspace</span></div>
           <a href="/" target="_blank" rel="noreferrer">View storefront ↗</a>
         </header>
         <div className="admin-content"><Outlet /></div>

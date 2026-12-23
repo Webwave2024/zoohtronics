@@ -10,7 +10,7 @@ import {
 import { BestSellerCard } from "./BestSellers";
 import { gradeLabels } from "../../../shared/format";
 
-const filterFields = [
+const defaultFilterFields = [
   ["brand", "Brand"],
   ["ramGB", "RAM"],
   ["storageGB", "Storage"],
@@ -31,6 +31,10 @@ function optionValues(products, field) {
 }
 
 function fieldOptionLabel(field, value) {
+  if (field === "availability") return value === "in-stock" ? "In stock" : value;
+  if (field === "popularity") {
+    return value === "best-seller" ? "Best Seller" : value === "trending" ? "Trending" : value;
+  }
   if (field === "ramGB") return `${value} GB RAM`;
   if (field === "storageGB") return `${value} GB Storage`;
   if (field === "grade") return gradeLabels[value] || value;
@@ -42,6 +46,22 @@ export default function RankedProductsFilters({
   fallback,
   metricLabel,
   fallbackLabel,
+  externalSelected,
+  externalOptions,
+  externalSort,
+  externalCount,
+  externalTotal,
+  onExternalToggle,
+  onExternalClear,
+  onExternalSort,
+  onApply,
+  priceRange,
+  onPriceChange,
+  filterFields = defaultFilterFields,
+  sortOptions,
+  pagination,
+  onPageChange,
+  filterError,
 }) {
   const [selected, setSelected] = useState({});
   const [openSections, setOpenSections] = useState({
@@ -53,18 +73,21 @@ export default function RankedProductsFilters({
     category: false,
   });
   const [brandSearch, setBrandSearch] = useState("");
-  const [sortBy, setSortBy] = useState("default");
+  const [localSortBy, setLocalSortBy] = useState("default");
+  const selectedValues = externalSelected || selected;
+  const sortBy = externalSort ?? localSortBy;
+  const isExternal = Boolean(externalSelected);
 
   const availableOptions = useMemo(() => {
     return filterFields.reduce((accumulator, [field]) => {
-      accumulator[field] = optionValues(products, field);
+      accumulator[field] = externalOptions?.[field] || optionValues(products, field);
       return accumulator;
     }, {});
-  }, [products]);
+  }, [externalOptions, filterFields, products]);
 
   const filtered = useMemo(() => {
-    let result = products.filter((product) => {
-      return Object.entries(selected).every(([field, values]) => {
+    let result = isExternal ? products : products.filter((product) => {
+      return Object.entries(selectedValues).every(([field, values]) => {
         if (!values || values.length === 0) return true;
         if (field === "category") {
           const names = (product.categories || []).map(({ name }) => name);
@@ -77,22 +100,26 @@ export default function RankedProductsFilters({
       });
     });
 
-    if (sortBy === "price-asc") {
+    if (sortBy === "price-asc" || sortBy === "price_asc") {
       result = [...result].sort((a, b) => Number(a.price) - Number(b.price));
-    } else if (sortBy === "price-desc") {
+    } else if (sortBy === "price-desc" || sortBy === "price_desc") {
       result = [...result].sort((a, b) => Number(b.price) - Number(a.price));
     } else if (sortBy === "ram-desc") {
       result = [...result].sort((a, b) => (Number(b.ramGB) || 0) - (Number(a.ramGB) || 0));
     }
 
     return result;
-  }, [products, selected, sortBy]);
+  }, [isExternal, products, selectedValues, sortBy]);
 
   function toggleSection(field) {
     setOpenSections((prev) => ({ ...prev, [field]: !prev[field] }));
   }
 
   function toggleFilter(field, value) {
+    if (onExternalToggle) {
+      onExternalToggle(field, value);
+      return;
+    }
     setSelected((current) => {
       const active = current[field] || [];
       const next = active.includes(value)
@@ -103,14 +130,18 @@ export default function RankedProductsFilters({
   }
 
   function clearAll() {
+    if (onExternalClear) {
+      onExternalClear();
+      return;
+    }
     setSelected({});
     setBrandSearch("");
   }
 
-  const activeCount = Object.values(selected).reduce(
+  const activeCount = Object.values(selectedValues).reduce(
     (sum, values) => sum + (values?.length || 0),
     0
-  );
+  ) + Number(Boolean(priceRange?.min || priceRange?.max));
 
   return (
     <div className="ranked-filter-layout">
@@ -124,7 +155,7 @@ export default function RankedProductsFilters({
           </div>
           {activeCount > 0 && (
             <button
-              className="ranked-filter-clear-btn"
+              className="ranked-filter-clear-btn typography-button"
               type="button"
               onClick={clearAll}
             >
@@ -132,26 +163,30 @@ export default function RankedProductsFilters({
             </button>
           )}
         </div>
+        {filterError && (
+          <p className="filter-error typography-body" role="status">{filterError}</p>
+        )}
 
         <div className="ranked-filter-groups">
           {filterFields.map(([field, label]) => {
             let options = availableOptions[field] || [];
-            if (options.length === 0) return null;
+            if (options.length === 0 && field !== "price") return null;
 
             if (field === "brand" && brandSearch.trim()) {
-              options = options.filter((opt) =>
-                opt.toLowerCase().includes(brandSearch.toLowerCase())
-              );
+              options = options.filter((option) => {
+                const value = typeof option === "string" ? option : option.value;
+                return value.toLowerCase().includes(brandSearch.toLowerCase());
+              });
             }
 
-            const activeValues = selected[field] || [];
+            const activeValues = selectedValues[field] || [];
             const isOpen = openSections[field] ?? false;
 
             return (
               <div className="ranked-filter-group" key={field}>
                 <button
                   type="button"
-                  className="ranked-filter-group__header"
+                  className="ranked-filter-group__header typography-button"
                   onClick={() => toggleSection(field)}
                   aria-expanded={isOpen}
                 >
@@ -176,12 +211,12 @@ export default function RankedProductsFilters({
                           placeholder="Search brands..."
                           value={brandSearch}
                           onChange={(e) => setBrandSearch(e.target.value)}
-                        />
+                         className="typography-field"/>
                         {brandSearch && (
                           <button
                             type="button"
                             onClick={() => setBrandSearch("")}
-                            className="ranked-filter-search__clear"
+                            className="ranked-filter-search__clear typography-button"
                           >
                             <X size={12} />
                           </button>
@@ -189,10 +224,37 @@ export default function RankedProductsFilters({
                       </div>
                     )}
 
+                    {field === "price" ? (
+                      <div className="ranked-filter-options">
+                        <label className="ranked-filter-option typography-label">
+                          <span>Minimum price</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={priceRange?.min || ""}
+                            onChange={(event) => onPriceChange("min", event.target.value)}
+                            className="typography-field"
+                          />
+                        </label>
+                        <label className="ranked-filter-option typography-label">
+                          <span>Maximum price</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={priceRange?.max || ""}
+                            onChange={(event) => onPriceChange("max", event.target.value)}
+                            className="typography-field"
+                          />
+                        </label>
+                      </div>
+                    ) : (
                     <div className="ranked-filter-options">
-                      {options.map((value) => {
+                      {options.map((option) => {
+                        const value = typeof option === "string" ? option : option.value;
                         const checked = activeValues.includes(value);
-                        const count = products.filter((p) => {
+                        const count = typeof option === "object"
+                          ? option.count
+                          : products.filter((p) => {
                           if (field === "category") {
                             return (p.categories || []).some((c) => c.name === value);
                           }
@@ -203,47 +265,66 @@ export default function RankedProductsFilters({
                         }).length;
 
                         return (
-                          <label key={value} className="ranked-filter-option">
+                          <label key={value} className="ranked-filter-option typography-label">
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleFilter(field, value)}
-                            />
+                             className="typography-field"/>
                             <span className="ranked-filter-option__name">
-                              {fieldOptionLabel(field, value)}
+                              {typeof option === "object" && option.label
+                                ? option.label
+                                : fieldOptionLabel(field, value)}
                             </span>
                             <span className="ranked-filter-option__count">{count}</span>
                           </label>
                         );
                       })}
                     </div>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
+        {onApply && (
+          <button
+            className="button button--primary button--full typography-button"
+            type="button"
+            onClick={onApply}
+          >
+            Apply filters
+          </button>
+        )}
       </aside>
 
       {/* Main Results Column */}
       <section className="ranked-filter-results">
         <div className="ranked-filter-toolbar">
           <div className="ranked-filter-count">
-            Showing <strong>{filtered.length}</strong> of {products.length} laptops
+            Showing <strong className="typography-strong">{externalCount ?? filtered.length}</strong> of {externalTotal ?? products.length} laptops
             {activeCount > 0 && <span> (Filtered)</span>}
           </div>
 
           <div className="ranked-filter-sort">
-            <label htmlFor="ranked-sort-select">Sort by:</label>
+            <label htmlFor="ranked-sort-select" className="typography-label">Sort by:</label>
             <select
               id="ranked-sort-select"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-            >
-              <option value="default">Ranked (Best Volume)</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="ram-desc">RAM: Highest First</option>
+              onChange={(e) => {
+                if (onExternalSort) onExternalSort(e.target.value);
+                else setLocalSortBy(e.target.value);
+              }}
+             className="typography-field">
+              {(sortOptions || [
+                ["default", "Ranked (Best Volume)"],
+                ["price-asc", "Price: Low to High"],
+                ["price-desc", "Price: High to Low"],
+                ["ram-desc", "RAM: Highest First"],
+              ]).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -251,23 +332,27 @@ export default function RankedProductsFilters({
         {/* Active Filter Pills Bar */}
         {activeCount > 0 && (
           <div className="ranked-active-pills">
-            {Object.entries(selected).map(([field, values]) =>
+            {Object.entries(selectedValues).map(([field, values]) =>
               values.map((val) => (
                 <button
                   key={`${field}-${val}`}
                   type="button"
-                  className="ranked-pill"
+                  className="ranked-pill typography-button"
                   onClick={() => toggleFilter(field, val)}
                   title="Remove filter"
                 >
-                  <span>{fieldOptionLabel(field, val)}</span>
+                  <span>
+                    {availableOptions[field]?.find((option) =>
+                      (typeof option === "string" ? option : option.value) === val
+                    )?.label || fieldOptionLabel(field, val)}
+                  </span>
                   <X size={12} />
                 </button>
               ))
             )}
             <button
               type="button"
-              className="ranked-pill ranked-pill--clear"
+              className="ranked-pill ranked-pill--clear typography-button"
               onClick={clearAll}
             >
               Clear All
@@ -279,10 +364,10 @@ export default function RankedProductsFilters({
         {filtered.length === 0 ? (
           <div className="ranked-filter-empty">
             <div className="state-card">
-              <h3>No laptops match your filters</h3>
-              <p>Try unchecking some filters or reset to see all available models.</p>
+              <h3 className="typography-h3">No laptops match your filters</h3>
+              <p className="typography-body">Try unchecking some filters or reset to see all available models.</p>
               <button
-                className="button button--primary"
+                className="button button--primary typography-button"
                 type="button"
                 onClick={clearAll}
               >
@@ -302,6 +387,27 @@ export default function RankedProductsFilters({
               />
             ))}
           </div>
+        )}
+        {pagination?.pages > 1 && (
+          <nav className="pagination" aria-label="Catalog pages">
+            <button
+              type="button"
+              disabled={pagination.page <= 1}
+              onClick={() => onPageChange(pagination.page - 1)}
+              className="typography-button"
+            >
+              Previous
+            </button>
+            <span>Page <strong className="typography-strong">{pagination.page}</strong> of {pagination.pages}</span>
+            <button
+              type="button"
+              disabled={pagination.page >= pagination.pages}
+              onClick={() => onPageChange(pagination.page + 1)}
+              className="typography-button"
+            >
+              Next
+            </button>
+          </nav>
         )}
       </section>
     </div>

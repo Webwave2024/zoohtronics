@@ -1,4 +1,5 @@
 import { apiRequest } from "../../../shared/api/client";
+import { getGuestOrderToken } from "./guestOrder";
 
 export const checkoutService = {
   getAddresses() {
@@ -12,8 +13,11 @@ export const checkoutService = {
     });
   },
 
-  getOrder(id) {
-    return apiRequest(`/orders/${encodeURIComponent(id)}`);
+  getOrder(id, guestAccessToken = getGuestOrderToken(id)) {
+    const path = guestAccessToken ? `/orders/guest/${encodeURIComponent(id)}` : `/orders/${encodeURIComponent(id)}`;
+    return apiRequest(path, {
+      ...(guestAccessToken ? { headers: { "x-guest-order-token": guestAccessToken } } : {}),
+    });
   },
 
   getOrders() {
@@ -27,10 +31,20 @@ export const checkoutService = {
     });
   },
 
-  cancelOrder(id) {
-    return apiRequest(`/orders/${encodeURIComponent(id)}/cancel`, {
+  placeGuestOrder(body, idempotencyKey) {
+    return apiRequest("/orders/guest-checkout", {
+      method: "POST",
+      body,
+      headers: { "idempotency-key": idempotencyKey },
+    });
+  },
+
+  cancelOrder(id, guestAccessToken = getGuestOrderToken(id)) {
+    const path = guestAccessToken ? `/orders/guest/${encodeURIComponent(id)}/cancel` : `/orders/${encodeURIComponent(id)}/cancel`;
+    return apiRequest(path, {
       method: "POST",
       body: {},
+      ...(guestAccessToken ? { headers: { "x-guest-order-token": guestAccessToken } } : {}),
     });
   },
 };

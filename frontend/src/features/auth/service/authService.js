@@ -21,6 +21,22 @@ export const authService = {
     });
   },
 
+  requestPasswordReset(email) {
+    return apiRequest("/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      token: "",
+    });
+  },
+
+  resetPassword(details) {
+    return apiRequest("/auth/reset-password", {
+      method: "POST",
+      body: details,
+      token: "",
+    });
+  },
+
   updateProfile(profile) {
     return apiRequest("/auth/profile", {
       method: "PUT",

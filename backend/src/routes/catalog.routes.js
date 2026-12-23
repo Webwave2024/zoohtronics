@@ -56,6 +56,13 @@ router.get(
   asyncHandler(catalogController.listCategories),
 );
 router.get(
+  "/categories/admin",
+  authenticate,
+  requireAdmin,
+  validate(z.object({ body: emptyBody, params: z.object({}), query: z.object({}) })),
+  asyncHandler(catalogController.listAdminCategories),
+);
+router.get(
   "/search/suggestions",
   searchLimiter,
   validate(z.object({

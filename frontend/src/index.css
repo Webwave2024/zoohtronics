@@ -1,5 +1,67 @@
+@import "tailwindcss";
+@import "./App.css" layer(components);
+
+@theme {
+  --font-sans: "Poppins", sans-serif;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+}
+
+@utility typography-h1 {
+  @apply text-4xl md:text-5xl font-bold leading-tight tracking-tight;
+}
+
+@utility typography-h2 {
+  @apply text-2xl md:text-3xl font-bold leading-tight tracking-tight;
+}
+
+@utility typography-h3 {
+  @apply text-xl md:text-2xl font-semibold leading-snug tracking-tight;
+}
+
+@utility typography-h4 {
+  @apply text-lg md:text-xl font-semibold leading-snug;
+}
+
+@utility typography-body {
+  @apply text-sm md:text-base leading-relaxed;
+}
+
+@utility typography-button {
+  @apply text-sm font-semibold;
+}
+
+@utility typography-label {
+  @apply text-sm font-medium;
+}
+
+@utility typography-field {
+  @apply text-sm;
+}
+
+@utility typography-small {
+  @apply text-xs;
+}
+
+@utility typography-strong {
+  @apply font-semibold;
+}
+
+@utility layout-main {
+  @apply px-4 sm:px-6 lg:px-8 py-12 md:py-16 lg:py-20;
+}
+
+@utility card-padding {
+  @apply p-4 md:p-5;
+}
+
 :root {
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Poppins", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   color: #202124;
   background: #fff;
   font-synthesis: none;

@@ -1,11 +1,24 @@
 import { useState } from "react";
-import { ArrowLeftRight, ArrowRight, Check, CheckCircle2, Heart, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeftRight, Check, CheckCircle2, Heart, ShieldCheck, Star } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { addCartItem, addWishlistItem, removeWishlistItem } from "../../cart/state/cartSlice";
 import { toggleCompareItem } from "../state/compareSlice";
 import { formatPrice } from "../../../shared/format";
+import RefurbishedBadge from "../../../shared/components/RefurbishedBadge";
 
+function getStarRating(product) {
+  const averageRating = Number(product.averageRating);
+  if (Number.isFinite(averageRating) && averageRating > 0) {
+    return Math.min(5, Math.max(1, Math.round(averageRating)));
+  }
+  const seed = String(product.id || product.sku || product.title || "");
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = ((hash << 5) - hash + seed.charCodeAt(index)) | 0;
+  }
+  return 3 + (Math.abs(hash) % 3);
+}
 export function BestSellerCard({
   product,
   fallback,
@@ -50,14 +63,7 @@ export function BestSellerCard({
   ].filter(Boolean);
   const displayTitle = titleParts.join(" | ");
 
-  // Highlight badge
-  const highlightTag =
-    product.tags?.[0] ||
-    (currentPriceNum < 40000
-      ? "Student-friendly"
-      : product.ramGB >= 16
-      ? "Performance & Multitasking"
-      : "Business-ready");
+  const starRating = getStarRating(product);
 
   async function addToCart(e) {
     if (e) {
@@ -170,19 +176,24 @@ export function BestSellerCard({
 
       <div className="best-seller-card__body edify-card__body">
         {/* Brand */}
-        <p className="edify-card__brand">{product.brand}</p>
-        <span className="edify-card__refurbished">Refurbished</span>
+        <p className="edify-card__brand typography-body">{product.brand}</p>
+        <RefurbishedBadge grade={product.refurbishmentGrade} />
 
         {/* Title */}
-        <h3 className="edify-card__title">
+        <h3 className="edify-card__title typography-h3">
           <Link to={`/laptops/${product.id}`}>{displayTitle}</Link>
         </h3>
 
         {/* Star Rating */}
         <div className="edify-card__rating">
-          <div className="edify-card__stars" aria-label="5 stars rating">
+          <div className="edify-card__stars" aria-label={`${starRating} stars rating`}>
             {[...Array(5)].map((_, i) => (
-              <Star key={i} size={13} fill="#f59e0b" color="#f59e0b" />
+              <Star
+                key={i}
+                size={13}
+                fill={i < starRating ? "#f59e0b" : "none"}
+                color="#f59e0b"
+              />
             ))}
           </div>
           <span className="edify-card__reviews-count">({product.reviewCount || 18})</span>
@@ -198,14 +209,14 @@ export function BestSellerCard({
         </div>
 
         {/* Highlight Tag (e.g. Student-friendly) */}
-        <div className="edify-card__highlight">
+        {/* <div className="edify-card__highlight">
           <span>{highlightTag}</span>
-        </div>
+        </div> */}
 
         {/* Pricing Row */}
         <div className="edify-card__price-row">
           <div className="edify-card__price">
-            <strong>{formatPrice(currentPriceNum, product.currency)}</strong>
+            <strong className="typography-strong">{formatPrice(currentPriceNum, product.currency)}</strong>
             {hasDiscount && (
               <del>{formatPrice(comparePriceNum, product.currency)}</del>
             )}
@@ -213,7 +224,7 @@ export function BestSellerCard({
               <span className="edify-card__discount-badge">{discountPct}% off</span>
             )}
           </div>
-          <p className="edify-card__tax">Price includes 18% GST</p>
+          <p className="edify-card__tax typography-body">Price includes 18% GST</p>
         </div>
 
         {/* Warranty Row */}
@@ -222,8 +233,8 @@ export function BestSellerCard({
           <span>Warranty Included</span>
         </div>
 
-        {error && <p className="best-seller-card__error">{error}</p>}
-        {wishlistError && <p className="best-seller-card__error">{wishlistError}</p>}
+        {error && <p className="best-seller-card__error typography-body">{error}</p>}
+        {wishlistError && <p className="best-seller-card__error typography-body">{wishlistError}</p>}
 
         {/* Add to Cart Button */}
         <button
@@ -246,55 +257,5 @@ export function BestSellerCard({
         </button>
       </div>
     </article>
-  );
-}
-
-export default function BestSellers({
-  products,
-  fallback,
-  status,
-  error,
-  onRetry,
-}) {
-  return (
-    <section className="best-sellers" aria-labelledby="best-sellers-title">
-      <div className="best-sellers__heading">
-        <div>
-          <p className="eyebrow"><span />PROVEN PICKS</p>
-          <h2 id="best-sellers-title">Top 5 Best Sellers</h2>
-          <p>
-            {fallback
-              ? "Handpicked laptops our customers turn to most."
-              : "Our highest-volume performers over the last 90 days."}
-          </p>
-        </div>
-        <Link className="best-sellers__view-all" to="/best-sellers">
-          View all <ArrowRight size={16} />
-        </Link>
-      </div>
-
-      {status === "loading" ? (
-        <div className="best-sellers__grid" aria-label="Loading best sellers">
-          {Array.from({ length: 5 }, (_, index) => (
-            <div className="best-seller-skeleton" key={index} />
-          ))}
-        </div>
-      ) : error ? (
-        <div className="state-card state-card--inline">
-          <p>{error}</p>
-          {onRetry && (
-            <button className="button button--outline" type="button" onClick={onRetry}>
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="best-sellers__grid">
-          {products.map((product) => (
-            <BestSellerCard key={product.id} product={product} fallback={fallback} />
-          ))}
-        </div>
-      )}
-    </section>
   );
 }

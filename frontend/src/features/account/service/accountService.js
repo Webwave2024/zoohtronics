@@ -26,6 +26,13 @@ export const accountService = {
     });
   },
 
+  updateAddress(id, address) {
+    return apiRequest(`/account/addresses/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: address,
+    });
+  },
+
   deleteAddress(id) {
     return apiRequest(`/account/addresses/${encodeURIComponent(id)}`, {
       method: "DELETE",
